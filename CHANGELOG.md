@@ -6,6 +6,10 @@ prtop's user-facing changes, newest first. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The Chocolatey package carries Python 3.14.10 and its security fixes.
+
 ## [0.3.0] - 2026-11-30
 
 ### Added
