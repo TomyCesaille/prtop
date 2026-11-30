@@ -28,6 +28,8 @@ jobs:
         run: |
           version=$(sed -nE 's/^__version__ = "(.+)"/\1/p' prtop/__init__.py)
           brew tap TomyCesaille/tap
+          # Homebrew loads a formula from a non-official tap only once it is trusted.
+          brew trust --formula TomyCesaille/tap/prtop
           tapped=$(brew info --json=v2 TomyCesaille/tap/prtop | jq -r '.formulae[0].versions.stable')
           echo "release=$version" >> "$GITHUB_OUTPUT"
           echo "tapped=$tapped" >> "$GITHUB_OUTPUT"
