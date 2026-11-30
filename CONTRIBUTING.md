@@ -25,7 +25,7 @@ ruff check
 ```
 
 CI runs the tests on Linux, macOS and Windows with Python 3.14 and 3.15, and fails
-a pull request under 100% line and branch coverage. It lints with ruff 0.17.2.
+a pull request under 100% line and branch coverage. It lints with ruff 0.17.6.
 
 To see a change on screen, `prtop --demo` needs no forge. Against a real one, use
 a scratch state directory, so the run does not move your own merge-detection
