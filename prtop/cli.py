@@ -76,8 +76,13 @@ def unfinished_deployments(forge: Forge, deployments: dict, now: datetime) -> di
     tracked, and so do failures left as they are for `GIVE_UP_AFTER`."""
     states = forge.deploy_states(deployments)
     for key, state in states.items():
-        if state.kind in model.FINISHED or left_failed(state, now):
+        if state.kind in model.FINISHED:
             deployments.pop(key)
+        elif left_failed(state, now):
+            deployments.pop(key)
+            # A row leaving otherwise means it reached production or had nothing to deploy.
+            failure = state.kind.replace("_", " ")
+            print(f"prtop: {key}: {failure} since {state.since:%Y-%m-%d}, no longer followed", file=sys.stderr)
     return {key: state for key, state in states.items() if key in deployments}
 
 

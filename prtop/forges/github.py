@@ -25,7 +25,7 @@ from urllib.parse import quote
 from prtop import model
 from prtop.config import Config
 from prtop.forges.command import failure, get_json, run_tool
-from prtop.forges.pipelines import ProdJobs, classify_pending, judge_deployments
+from prtop.forges.pipelines import ProdJobs, classify_pending, judge_deployments, timestamp
 from prtop.model import DeployState, mr_key
 from prtop.tasks import Issue, TaskSource
 
@@ -224,8 +224,8 @@ def started(run: dict) -> tuple[str, int]:
 def last_update(runs: list[dict], merged_at: str | None = None) -> datetime | None:
     """When the merge commit last moved: its latest run's update, or the merge
     itself while no run has shown up."""
-    stamps = [merged_at, *(run.get("updated_at") for run in runs)]
-    return max((datetime.fromisoformat(stamp) for stamp in stamps if stamp), default=None)
+    stamps = map(timestamp, [merged_at, *(run.get("updated_at") for run in runs)])
+    return max((stamp for stamp in stamps if stamp), default=None)
 
 
 def pipeline_status(runs: list[dict]) -> str:
@@ -414,7 +414,7 @@ class GitHub:
             self._finished_jobs[key] = jobs
         return jobs
 
-    def _commit(self, repo: str, ref: str, sha: str) -> tuple[list[dict], list[dict]]:
+    def _commit(self, repo: str, every_run: list[dict]) -> tuple[list[dict], list[dict]]:
         """A commit's runs on the branch, and the jobs of every workflow together:
         a primary production job and its auxiliaries can run in different
         workflows.
@@ -425,7 +425,7 @@ class GitHub:
         earlier one still going. A job counts by its latest run that did not
         skip it, every job of that name in the run: a deploy that failed and then
         succeeded has shipped."""
-        runs = sorted(self._commit_runs(repo, ref, sha), key=started)
+        runs = sorted(every_run, key=started)
         executions: dict[tuple[int, str], list[dict]] = {}
         for run in runs:
             workflow = run.get("workflow_id", run["id"])
@@ -451,7 +451,7 @@ class GitHub:
         for sha in dict.fromkeys(run["head_sha"] for run in sorted(recent, key=lambda r: r["id"], reverse=True)):
             if frontier is not None and self._contains(repo, frontier, sha):
                 continue
-            if self._shipped(*self._commit(repo, ref, sha)):
+            if self._shipped(*self._commit(repo, self._commit_runs(repo, ref, sha))):
                 frontier = sha
         return frontier
 
@@ -485,7 +485,8 @@ class GitHub:
         repo = dep["repo"]
         if frontier is not None and self._contains(repo, frontier, dep["sha"]):
             return DeployState(model.SHIPPED)
-        runs, jobs = self._commit(repo, dep["ref"], dep["sha"])
+        every_run = self._commit_runs(repo, dep["ref"], dep["sha"])
+        runs, jobs = self._commit(repo, every_run)
         # Safety net for a prod deploy that fell outside the frontier's window.
         if self._shipped(runs, jobs):
             return DeployState(model.SHIPPED)
@@ -497,7 +498,10 @@ class GitHub:
             dep["prod_run_id"] = prod["run_id"]
             # The run's page is where a job waiting on an environment's reviewers is approved.
             trigger_url = f"https://{HOST}/{repo}/actions/runs/{prod['run_id']}"
-        moved = last_update(runs, dep.get("merged_at"))
+        # A failure dates from the last run anyone or anything but a schedule
+        # moved, superseded ones included: a scheduled workflow runs on the
+        # branch's latest commit again and again without repairing anything.
+        moved = last_update([run for run in every_run if run.get("event") != "schedule"], dep.get("merged_at"))
         state = classify_pending(pipeline_status(runs), jobs, self.prod_jobs, trigger_url)._replace(since=moved)
         if state.kind != model.NO_PROD_JOB:
             return state
@@ -505,6 +509,7 @@ class GitHub:
         # to production once approved.
         if any(run.get("status") != "completed" for run in runs):
             return DeployState(model.PIPELINE_RUNNING, "waiting")
-        if moved and self._now() - moved < DOWNSTREAM_GRACE:
+        finished = last_update(runs, dep.get("merged_at"))
+        if finished and self._now() - finished < DOWNSTREAM_GRACE:
             return DeployState(model.PIPELINE_RUNNING, "pending")
         return state

@@ -431,11 +431,23 @@ class Deployments(unittest.TestCase):
         rest = {RECENT_RUNS: listing(), **self.own(job("test", conclusion="failure"), conclusion="failure")}
         self.assertEqual(self.state(rest).kind, model.PIPELINE_FAILED)
 
-    def test_a_failure_dates_from_its_latest_run(self):
-        failed = {**run(5, conclusion="failure"), "updated_at": "2026-11-30T12:18:36Z"}
-        rest = {RECENT_RUNS: listing(), runs_for("abc"): listing(failed),
-                jobs_of(5): jobs(job("test", conclusion="failure"))}
-        self.assertEqual(self.state(rest).since, datetime(2026, 11, 30, 12, 18, 36, tzinfo=UTC))
+    def test_a_failure_dates_from_its_latest_run_that_no_schedule_started(self):
+        pushed = {**run(5, conclusion="failure"), "workflow_id": 1, "event": "push", "updated_at": "2026-11-30T12:18:36Z"}
+        nightly = {**run(6), "workflow_id": 2, "event": "schedule", "updated_at": "2026-12-11T03:10:00Z"}
+        rest = {RECENT_RUNS: listing(), runs_for("abc"): listing(pushed, nightly),
+                jobs_of(5): jobs(job("test", conclusion="failure")), jobs_of(6): jobs(job("lint"))}
+        state = self.state(rest)
+        self.assertEqual((state.kind, state.since), (model.PIPELINE_FAILED, datetime(2026, 11, 30, 12, 18, 36, tzinfo=UTC)))
+
+    def test_a_deploy_that_fails_today_in_a_superseded_run_dates_from_today(self):
+        waited = {**run(5, conclusion="failure"), "workflow_id": 1, "run_started_at": "2026-12-01T10:00:00Z",
+                  "updated_at": "2026-12-17T09:00:00Z"}
+        rerun = {**run(6), "workflow_id": 1, "run_started_at": "2026-12-02T10:00:00Z",
+                 "updated_at": "2026-12-02T10:05:00Z"}
+        rest = {RECENT_RUNS: listing(), runs_for("abc"): listing(waited, rerun),
+                jobs_of(5): jobs(job(conclusion="failure")), jobs_of(6): jobs(job(conclusion="skipped"))}
+        state = self.state(rest)
+        self.assertEqual((state.kind, state.since), (model.PROD_FAILED, datetime(2026, 12, 17, 9, 0, tzinfo=UTC)))
 
     def test_runs_without_a_production_job_end_the_tracking(self):
         rest = {RECENT_RUNS: listing(), **self.own(job("test"))}

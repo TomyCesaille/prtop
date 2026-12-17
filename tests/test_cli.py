@@ -111,19 +111,27 @@ class Check(unittest.TestCase):
         self.assertNotIn("feat: nothing to deploy", self.check().text)
         self.assertEqual(self.saved()["deployments"], {})
 
-    def merged_into(self, state, title="feat: deployed"):
-        """`frontend!1` merged, its deployment standing at `state`."""
-        self.forge.open = {"frontend!1": entry(1, title=title)}
+    def merged_into(self, state, title="feat: deployed", iid=1):
+        """`frontend!<iid>` merged, its deployment standing at `state`."""
+        self.forge.open = {f"frontend!{iid}": entry(iid, title=title)}
         self.check()
-        self.forge.open, self.forge.merged = {}, {1}
-        self.forge.states["frontend!1"] = state
+        self.forge.open, self.forge.merged = {}, {iid}
+        self.forge.states[f"frontend!{iid}"] = state
 
-    def test_a_failure_nobody_repaired_in_eight_days_leaves_the_report(self):
-        for kind in model.FAILED:
+    def test_a_failure_whose_pipeline_has_not_moved_for_eight_days_leaves_the_report(self):
+        for iid, kind in enumerate(model.FAILED, 1):
             with self.subTest(kind):
-                self.merged_into(DeployState(kind, since=EPOCH - timedelta(days=8)), "feat: left failed")
-                self.assertNotIn("feat: left failed", self.check().text)
-                self.assertEqual(self.saved()["deployments"], {})
+                self.merged_into(DeployState(kind, since=EPOCH - timedelta(days=8)), f"feat: left failed {iid}", iid)
+                with redirect_stderr(io.StringIO()):
+                    self.assertNotIn(f"feat: left failed {iid}", self.check().text)
+                self.assertNotIn(f"frontend!{iid}", self.saved()["deployments"])
+
+    def test_a_failure_that_stops_being_followed_says_so_on_stderr(self):
+        self.merged_into(DeployState(model.PIPELINE_FAILED, since=datetime(2026, 10, 19, 9, 0, tzinfo=UTC)))
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            self.check()
+        self.assertEqual(stderr.getvalue(), "prtop: frontend!1: pipeline failed since 2026-10-19, no longer followed\n")
 
     def test_a_failure_younger_than_eight_days_stays_on_the_report(self):
         self.merged_into(DeployState(model.PIPELINE_FAILED, since=EPOCH - timedelta(days=7, hours=23)))

@@ -81,5 +81,5 @@ class DeployState(NamedTuple):
     detail: str = ""
     # Where to act on it: the page a manual production job is triggered from.
     url: str | None = None
-    # When the pipeline behind the kind last moved.
+    # When the pipeline behind the kind last moved; a failure dates from it.
     since: datetime | None = None

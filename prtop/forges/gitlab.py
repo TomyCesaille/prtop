@@ -18,7 +18,7 @@ from urllib.parse import quote
 from prtop import model
 from prtop.config import Config
 from prtop.forges.command import get_json
-from prtop.forges.pipelines import ProdJobs, after_merge, classify_pending, judge_deployments
+from prtop.forges.pipelines import ProdJobs, after_merge, classify_pending, judge_deployments, timestamp
 from prtop.model import DeployState, mr_key
 from prtop.tasks import Issue, TaskSource
 
@@ -264,7 +264,6 @@ class GitLab:
             dep["prod_job_id"] = prod["id"]
         # The branch's commits page is where a manual production job is triggered from.
         commits_url = f"https://{self.host}/{dep['project_path']}/-/commits/{dep['ref']}?ref_type=HEADS"
-        moved = pipeline.get("updated_at")
         return classify_pending(dep["pipeline_status"], jobs, self.prod_jobs, commits_url)._replace(
-            since=datetime.fromisoformat(moved) if moved else None
+            since=timestamp(pipeline.get("updated_at"))
         )

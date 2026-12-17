@@ -354,6 +354,15 @@ class Deployments(unittest.TestCase):
         self.assertEqual(state.kind, model.PIPELINE_FAILED)
         self.assertEqual(state.since, datetime(2026, 12, 7, 14, 12, 42, 859000, tzinfo=UTC))
 
+    def test_a_pipeline_time_gitlab_writes_oddly_leaves_the_failure_undated(self):
+        forge = FakeGitLab({
+            self.PIPELINES: [],
+            f"projects/{ENCODED}/pipelines/10": {"status": "failed", "updated_at": "2026-12-07 14:12:42 UTC"},
+            f"projects/{ENCODED}/pipelines/10/jobs?per_page=100": [job("failed", "test")],
+        })
+        state = forge.deploy_states({"frontend!7": self.dep()})["frontend!7"]
+        self.assertEqual((state.kind, state.since), (model.PIPELINE_FAILED, None))
+
     def test_a_check_that_gets_no_answer_says_so_on_its_own_row(self):
         state = FakeGitLab({self.PIPELINES: []}).deploy_states({"frontend!7": self.dep()})["frontend!7"]
         self.assertEqual(state.kind, model.CHECK_FAILED)

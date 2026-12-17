@@ -53,7 +53,9 @@ tools, one per forge.
   contains the merge commit, since a workflow run can start after a later
   commit's runs, and picks the frontier among the commits of the branch's 20
   latest runs the same way. A pipeline that finished with no production job ends the
-  tracking too (`model.FINISHED`).
+  tracking too (`model.FINISHED`). So does a failure (`model.FAILED`) whose
+  pipeline has not moved for 8 days (`cli.GIVE_UP_AFTER`), with a `no longer
+  followed` line on stderr; on GitHub, scheduled runs do not move it.
 - **`action_needed` counts open merge requests only.** Deploy rows carry `!` marks
   of their own but never turn the tab orange.
 - **Your own unresolved threads are hints, not feedback.** A thread only you wrote
