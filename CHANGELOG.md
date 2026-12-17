@@ -10,6 +10,14 @@ prtop's user-facing changes, newest first. The format follows
 
 - The Chocolatey package carries Python 3.14.10 and its security fixes.
 
+### Fixed
+
+- A merge request in a GitLab project that requires no approval, or a pull
+  request in a repository that requires no review, names no approval: it reads
+  `✅ mergeable` where it read `✅ mergeable, approved` though nobody approved,
+  and `⏳ CI running` where it read `⏳ CI running, unapproved` for who cannot
+  merge it.
+
 ## [0.3.0] - 2026-11-30
 
 ### Added

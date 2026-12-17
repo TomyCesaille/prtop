@@ -32,6 +32,7 @@ def entry(iid, status=model.AWAITING_REVIEW, *, approved=False, title=None):
         "task": "",
         "status": status,
         "fully_approved": approved,
+        "approval_required": True,
         "has_conflicts": False,
         "threads_await_user": True,
         "project_path": "acme/web/frontend",

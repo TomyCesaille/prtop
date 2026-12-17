@@ -329,6 +329,7 @@ class GitHub:
             # its merge, as with a GitLab project without approval rules.
             "fully_approved": pr.get("reviewDecision") == "APPROVED"
             or (pr.get("reviewDecision") is None and can_merge(pr)),
+            "approval_required": pr.get("reviewDecision") is not None,
             "has_conflicts": pr.get("mergeable") == "CONFLICTING",
             "threads_await_user": threads_await_user,
             "repo": repo,
