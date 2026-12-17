@@ -17,9 +17,9 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-PYTHON_VERSION = "3.14.10"
+PYTHON_VERSION = "3.14.11"
 PYTHON_URL = f"https://www.python.org/ftp/python/{PYTHON_VERSION}/python-{PYTHON_VERSION}-embed-amd64.zip"
-PYTHON_SHA256 = "90905e64a840557d8c1bc4f5b74db3d7ee85e3ffb217611cac1c7813acea4159"
+PYTHON_SHA256 = "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964"
 
 HERE = Path(__file__).parent
 ROOT = HERE.parents[1]
