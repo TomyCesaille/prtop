@@ -99,7 +99,7 @@ MARKS = [
     ("!", "On you", ["mergeable", "rebase", "conflicts", "own threads", "failed pipeline", "prod trigger"]),
     ("?", "To look at", ["changes requested", "open threads", "unknown status"]),
     ("~", "Someone else", ["awaiting review", "draft", "blocked"]),
-    (".", "Running", ["CI", "merge check", "deploying"]),
+    (".", "Running", ["CI", "merge check", "auto-merge", "deploying"]),
 ]
 
 CSS = """
