@@ -45,6 +45,8 @@ class FakeGitLab(GitLab):
         self.calls.append(path)
         if path not in self.responses:
             raise ForgeError(f"no answer for {path}")
+        if isinstance(self.responses[path], ForgeError):
+            raise self.responses[path]
         return self.responses[path]
 
 
@@ -172,6 +174,52 @@ class OpenMergeRequests(unittest.TestCase):
             with self.subTest(pipeline):
                 responses = open_mr("mergeable", merge_when_pipeline_succeeds=True, head_pipeline=pipeline)
                 self.assertEqual(FakeGitLab(responses).open_merge_requests(NoTasks())[KEY]["status"], model.MERGEABLE)
+
+    TRAIN = f"projects/{ENCODED}/merge_trains/main?scope=active&sort=asc&per_page=100"
+
+    def on_auto_merge(self, train=None, approved=True, auto_merge=True, branch="main"):
+        responses = open_mr("ci_still_running", merge_when_pipeline_succeeds=auto_merge, target_branch=branch)
+        responses[f"{MR}/approvals"] = {"approved": approved, "approvals_required": 1, "approved_by": []}
+        if train is not None:
+            responses[self.TRAIN] = train
+        return responses
+
+    def test_an_mr_on_its_branchs_merge_train_reads_where_it_sits(self):
+        train = [{"merge_request": {"iid": 3}}, {"merge_request": {"iid": 7}}]
+        entry = FakeGitLab(self.on_auto_merge(train)).open_merge_requests(NoTasks())[KEY]
+        self.assertEqual((entry["status"], entry["merge_train_position"]), (model.MERGE_TRAIN, 2))
+
+    def test_an_mr_set_to_auto_merge_but_off_the_train_keeps_its_state(self):
+        entry = FakeGitLab(self.on_auto_merge([{"merge_request": {"iid": 3}}])).open_merge_requests(NoTasks())[KEY]
+        self.assertEqual((entry["status"], entry["merge_train_position"]), (model.CI_RUNNING, None))
+
+    def test_a_train_an_instance_or_token_cannot_read_leaves_the_mr_to_read_as_auto_merge(self):
+        for code in (404, 403):
+            refused = ForgeError(f"glab api failed\nglab: {code} Not Found (HTTP {code})")
+            with self.subTest(code):
+                entry = FakeGitLab(self.on_auto_merge(refused)).open_merge_requests(NoTasks())[KEY]
+                self.assertEqual((entry["status"], entry["auto_merge"]), (model.CI_RUNNING, True))
+
+    def test_a_train_call_the_instance_fails_fails_the_fetch_like_any_other_call(self):
+        failed = ForgeError("glab api failed\nglab: 502 Bad Gateway (HTTP 502)")
+        with self.assertRaises(ForgeError):
+            FakeGitLab(self.on_auto_merge(failed)).open_merge_requests(NoTasks())
+
+    def test_a_train_on_a_branch_with_a_slash_is_asked_for_by_its_encoded_name(self):
+        responses = self.on_auto_merge(branch="release/1.0")
+        responses[self.TRAIN.replace("/main?", "/release%2F1.0?")] = [{"merge_request": {"iid": 7}}]
+        entry = FakeGitLab(responses).open_merge_requests(NoTasks())[KEY]
+        self.assertEqual(entry["merge_train_position"], 1)
+
+    def test_an_mr_still_awaiting_approval_is_not_looked_for_on_a_train(self):
+        forge = FakeGitLab(self.on_auto_merge(approved=False))
+        forge.open_merge_requests(NoTasks())
+        self.assertNotIn(self.TRAIN, forge.calls)
+
+    def test_an_approved_mr_not_set_to_auto_merge_is_not_looked_for_on_a_train(self):
+        forge = FakeGitLab(self.on_auto_merge(auto_merge=False))
+        forge.open_merge_requests(NoTasks())
+        self.assertNotIn(self.TRAIN, forge.calls)
 
     def test_an_mr_set_to_merge_when_its_checks_pass_is_on_auto_merge(self):
         entry = FakeGitLab(open_mr(merge_when_pipeline_succeeds=True)).open_merge_requests(NoTasks())[KEY]

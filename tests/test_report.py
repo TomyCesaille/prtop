@@ -50,12 +50,13 @@ def row(mark, *, pr="`p!1`", status="s", title="title", task="task"):
 
 
 def mr(status=model.AWAITING_REVIEW, *, approved=False, conflicts=False, title="t", task="task",
-       threads_await_user=True, approval_required=True, auto_merge=False):
+       threads_await_user=True, approval_required=True, auto_merge=False, train_position=None):
     return {
         "status": status,
         "fully_approved": approved,
         "approval_required": approval_required,
         "auto_merge": auto_merge,
+        "merge_train_position": train_position,
         "has_conflicts": conflicts,
         "threads_await_user": threads_await_user,
         "title": title,
@@ -73,6 +74,7 @@ def all_status_cells():
                 for approval_required in (True, False):
                     yield fmt_status(status, approved, False, approval_required=approval_required,
                                      auto_merge=auto_merge)[1]
+    yield fmt_status(model.MERGE_TRAIN, True, False, auto_merge=True, train_position=100)[1]
     for pipeline_status in PIPELINE_STATES:
         job_lists = [[]] + [[{"name": "deploy_production", "status": s, "id": 1}] for s in JOB_STATES]
         for jobs in job_lists:
@@ -153,6 +155,17 @@ class SeverityMarks(unittest.TestCase):
     def test_the_row_of_an_mr_set_to_auto_merge_says_so(self):
         r = open_row("p!1", mr(model.REBASE_NEEDED, approved=True, auto_merge=True))
         self.assertEqual((r.mark, r.status), (ACT, "🔁 rebase needed, approved, auto-merge"))
+
+    def test_an_mr_on_a_merge_train_is_on_the_machine_and_says_where_it_sits(self):
+        r = open_row("p!1", mr(model.MERGE_TRAIN, approved=True, auto_merge=True, train_position=2))
+        self.assertEqual((r.mark, r.status), (RUNNING, "🚂 merge train, position 2"))
+
+    def test_a_merge_train_without_a_position_says_merge_train_alone(self):
+        self.assertEqual(fmt_status(model.MERGE_TRAIN, True, False, auto_merge=True), (RUNNING, "🚂 merge train"))
+
+    def test_conflicts_outrank_a_merge_train(self):
+        mark, cell = fmt_status(model.MERGE_TRAIN, True, True, auto_merge=True, train_position=1)
+        self.assertEqual((mark, cell), (ACT, "💥 conflicts, approved, auto-merge"))
 
     def test_the_row_of_an_mr_needing_no_approval_reads_mergeable_alone(self):
         r = open_row("p!1", mr(model.MERGEABLE, approved=True, approval_required=False))

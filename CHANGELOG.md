@@ -14,6 +14,10 @@ prtop's user-facing changes, newest first. The format follows
   since the forge merges it without you. The Status column is 12 cells wider to
   hold it; in a window too narrow for that, the live view gives up the room no
   row uses before cutting lines.
+- A merge request on a GitLab merge train reads `🚂 merge train, position 2`,
+  and a pull request in a GitHub merge queue `🚂 merge train`, both on a machine
+  (`.`), where they read as `CI running` or `mergeable`. Each move along the
+  train wakes `prtop watch`.
 
 ### Changed
 

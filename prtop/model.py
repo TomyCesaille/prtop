@@ -53,6 +53,8 @@ MERGE_CHECK_RUNNING = "merge_check_running"
 MERGE_CHECK_PENDING = "merge_check_pending"
 BLOCKED = "blocked"
 MERGEABLE = "mergeable"
+# Queued to merge: a GitLab merge train, a GitHub merge queue.
+MERGE_TRAIN = "merge_train"
 
 
 # Where a merged merge request stands on its way to production.

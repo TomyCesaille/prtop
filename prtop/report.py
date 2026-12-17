@@ -56,9 +56,10 @@ REVIEW_SIGNAL = {
     OWN_THREADS_UNRESOLVED:    (ACT, "🧵", "resolve own threads"),
     model.BLOCKED:             (PEOPLE, "🚧", "blocked"),
     model.CHANGES_REQUESTED:   (ANSWER, "⛔", "changes requested"),
+    model.MERGE_TRAIN:         (RUNNING, "🚂", "merge train"),
 }
 
-# These two already name the approval state; the suffix would repeat it.
+# These already name the approval state; the suffix would repeat it.
 _APPROVAL_IMPLIED = (model.DRAFT, model.AWAITING_REVIEW)
 
 DEPLOY_SIGNAL = {
@@ -91,6 +92,7 @@ def fmt_status(
     threads_await_user: bool = True,
     approval_required: bool = True,
     auto_merge: bool = False,
+    train_position: int | None = None,
 ) -> tuple[str, str]:
     """(severity mark, Status cell) for an open MR. Where the forge requires no
     approval, nothing on approvals stands in the way, and the cell names none."""
@@ -105,6 +107,9 @@ def fmt_status(
         # the review is what the MR actually waits on.
         status = OWN_THREADS_UNRESOLVED if fully_approved else model.AWAITING_REVIEW
     mark, glyph, label = status_signal(status, fully_approved, auto_merge)
+    if status == model.MERGE_TRAIN:
+        # A merge train is how its forge auto-merges.
+        return mark, f"{glyph} {label}" + (f", position {train_position}" if train_position else "")
     if approval_required and status not in _APPROVAL_IMPLIED:
         label += ", approved" if fully_approved else ", unapproved"
     if auto_merge:
@@ -191,6 +196,7 @@ def open_row(mr_id: str, entry: dict) -> Row:
     mark, status = fmt_status(
         entry["status"], entry["fully_approved"], entry["has_conflicts"],
         entry["threads_await_user"], entry["approval_required"], entry["auto_merge"],
+        entry["merge_train_position"],
     )
     task = entry.get("task") or "—"
     return Row(mark, entry["title"], task, linked_mr_id(entry, mr_id), status, entry.get("task_url"))
