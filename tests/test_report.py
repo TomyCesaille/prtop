@@ -37,7 +37,7 @@ from prtop.report import (
 )
 
 HOST = "gitlab.example.com"
-WIDEST_STATUS = "🔍 merge check running, unapproved"
+WIDEST_STATUS = "🔍 merge check running, unapproved, auto-merge"
 
 _defaults = Config(state_dir=Path("unused"))
 PROD_JOBS = ProdJobs(_defaults.deploy_job_pattern, _defaults.primary_deploy_job_pattern)
@@ -50,11 +50,12 @@ def row(mark, *, pr="`p!1`", status="s", title="title", task="task"):
 
 
 def mr(status=model.AWAITING_REVIEW, *, approved=False, conflicts=False, title="t", task="task",
-       threads_await_user=True, approval_required=True):
+       threads_await_user=True, approval_required=True, auto_merge=False):
     return {
         "status": status,
         "fully_approved": approved,
         "approval_required": approval_required,
+        "auto_merge": auto_merge,
         "has_conflicts": conflicts,
         "threads_await_user": threads_await_user,
         "title": title,
@@ -67,9 +68,11 @@ def all_status_cells():
     ones carrying free text (an unmapped status, a `check failed:` error)."""
     yield unreachable_row(HOST).status
     for status in (*REVIEW_SIGNAL, model.MERGEABLE):
-        for approved in (False, True):
-            for approval_required in (True, False):
-                yield fmt_status(status, approved, False, approval_required=approval_required)[1]
+        for auto_merge in (False, True):
+            for approved in (False, True):
+                for approval_required in (True, False):
+                    yield fmt_status(status, approved, False, approval_required=approval_required,
+                                     auto_merge=auto_merge)[1]
     for pipeline_status in PIPELINE_STATES:
         job_lists = [[]] + [[{"name": "deploy_production", "status": s, "id": 1}] for s in JOB_STATES]
         for jobs in job_lists:
@@ -126,6 +129,30 @@ class SeverityMarks(unittest.TestCase):
     def test_where_no_approval_is_required_the_cell_claims_none(self):
         self.assertEqual(fmt_status(model.MERGEABLE, True, False, approval_required=False), (ACT, "✅ mergeable"))
         self.assertEqual(fmt_status(model.CI_FAILED, True, False, approval_required=False), (ACT, "❌ CI failed"))
+
+    def test_auto_merge_is_named_after_the_approval(self):
+        self.assertEqual(fmt_status(model.CI_RUNNING, True, False, auto_merge=True),
+                         (RUNNING, "⏳ CI running, approved, auto-merge"))
+        self.assertEqual(fmt_status(model.AWAITING_REVIEW, False, False, auto_merge=True),
+                         (PEOPLE, "👀 awaiting review, auto-merge"))
+        self.assertEqual(fmt_status(model.MERGEABLE, True, False, approval_required=False, auto_merge=True)[1],
+                         "✅ mergeable, auto-merge")
+
+    def test_a_mergeable_mr_set_to_auto_merge_is_on_the_machine(self):
+        self.assertEqual(fmt_status(model.MERGEABLE, True, False, auto_merge=True),
+                         (RUNNING, "✅ mergeable, approved, auto-merge"))
+
+    def test_auto_merge_leaves_whatever_blocks_the_merge_with_whoever_it_was_on(self):
+        for status in REVIEW_SIGNAL:
+            with self.subTest(status):
+                self.assertEqual(fmt_status(status, True, False, auto_merge=True)[0],
+                                 fmt_status(status, True, False)[0])
+        self.assertEqual(fmt_status(model.MERGEABLE, False, False, auto_merge=True)[0], PEOPLE)
+        self.assertEqual(fmt_status(model.AWAITING_REVIEW, False, True, auto_merge=True)[0], ACT)
+
+    def test_the_row_of_an_mr_set_to_auto_merge_says_so(self):
+        r = open_row("p!1", mr(model.REBASE_NEEDED, approved=True, auto_merge=True))
+        self.assertEqual((r.mark, r.status), (ACT, "🔁 rebase needed, approved, auto-merge"))
 
     def test_the_row_of_an_mr_needing_no_approval_reads_mergeable_alone(self):
         r = open_row("p!1", mr(model.MERGEABLE, approved=True, approval_required=False))

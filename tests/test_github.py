@@ -61,6 +61,7 @@ def pull_request(
             "nodes": [{"isResolved": resolved} for resolved in threads],
         },
         "closingIssuesReferences": {"nodes": []},
+        "autoMergeRequest": None,
         **fields,
     }
 
@@ -156,7 +157,7 @@ def state_of(pr, threads=()):
     (only,) = entry.values()
     return only["status"], fmt_status(
         only["status"], only["fully_approved"], only["has_conflicts"], only["threads_await_user"],
-        only["approval_required"],
+        only["approval_required"], only["auto_merge"],
     )[1]
 
 
@@ -185,6 +186,10 @@ class ReviewStates(unittest.TestCase):
     def test_an_approved_pull_request_github_would_merge_is_on_you(self):
         pr = pull_request(decision="APPROVED", merge_state="CLEAN")
         self.assertEqual(state_of(pr), (model.MERGEABLE, "✅ mergeable, approved"))
+
+    def test_a_pull_request_set_to_auto_merge_says_so(self):
+        pr = pull_request(decision="APPROVED", checks="PENDING", autoMergeRequest={"enabledAt": "2026-12-17T10:00:00Z"})
+        self.assertEqual(state_of(pr), (model.CI_RUNNING, "⏳ CI running, approved, auto-merge"))
 
     def test_failing_checks_the_branch_does_not_require_leave_it_mergeable(self):
         pr = pull_request(decision="APPROVED", merge_state="UNSTABLE", checks="FAILURE")

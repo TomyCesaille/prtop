@@ -55,7 +55,7 @@ query($ids: [ID!]!) {
     ... on PullRequest {
       number title url isDraft headRefName
       repository { nameWithOwner viewerPermission }
-      reviewDecision mergeable mergeStateStatus
+      reviewDecision mergeable mergeStateStatus autoMergeRequest { enabledAt }
       commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
       reviewThreads(first: 100) { pageInfo { hasNextPage } nodes { isResolved } }
       closingIssuesReferences(first: 10) { pageInfo { hasNextPage } nodes { number title url } }
@@ -332,6 +332,7 @@ class GitHub:
             "approval_required": pr.get("reviewDecision") is not None,
             "has_conflicts": pr.get("mergeable") == "CONFLICTING",
             "threads_await_user": threads_await_user,
+            "auto_merge": pr.get("autoMergeRequest") is not None,
             "repo": repo,
             "number": number,
             "web_url": pr.get("url"),

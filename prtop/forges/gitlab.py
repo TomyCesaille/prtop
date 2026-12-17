@@ -156,6 +156,7 @@ class GitLab:
             "approval_required": approval_required,
             "has_conflicts": bool(full.get("has_conflicts")),
             "threads_await_user": threads_await_user,
+            "auto_merge": bool(full.get("merge_when_pipeline_succeeds")),
             "approvals": [u for u in approvers if u],
             "note_count": full.get("user_notes_count", 0),
             "project_path": project_path,

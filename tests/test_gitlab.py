@@ -161,6 +161,11 @@ class OpenMergeRequests(unittest.TestCase):
         approvals = {"approved": False, "approved_by": []}
         self.assertEqual(self.cell(approvals), (PEOPLE, "👀 mergeable, unapproved"))
 
+    def test_an_mr_set_to_merge_when_its_checks_pass_is_on_auto_merge(self):
+        entry = FakeGitLab(open_mr(merge_when_pipeline_succeeds=True)).open_merge_requests(NoTasks())[KEY]
+        self.assertTrue(entry["auto_merge"])
+        self.assertFalse(FakeGitLab(open_mr()).open_merge_requests(NoTasks())[KEY]["auto_merge"])
+
     def test_a_merge_status_gitlab_adds_later_passes_through_raw(self):
         entry = FakeGitLab(open_mr("some_status_from_the_future")).open_merge_requests(NoTasks())[KEY]
         self.assertEqual(entry["status"], "some_status_from_the_future")
