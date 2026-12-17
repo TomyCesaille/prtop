@@ -1,3 +1,3 @@
 """One terminal table of your merge requests and pull requests, from review to production."""
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
