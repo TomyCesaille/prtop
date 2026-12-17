@@ -19,7 +19,7 @@ from prtop import model
 from prtop.config import Config
 from prtop.forges.command import get_json
 from prtop.forges.pipelines import ProdJobs, after_merge, classify_pending, judge_deployments, timestamp
-from prtop.model import DeployState, mr_key
+from prtop.model import DeployState, ForgeError, mr_key
 from prtop.tasks import Issue, TaskSource
 
 GLAB_URL = "https://gitlab.com/gitlab-org/cli"
@@ -152,16 +152,25 @@ class GitLab:
         # GitLab counts an MR approved once its rules ask for no more approvals,
         # so with none required it reads approved with nobody having approved.
         approval_required = not (approvals.get("approvals_required") == 0 and approvals.get("approved"))
+        fully_approved = bool(approvals.get("approved"))
+        # A merge train carries only approved MRs set to auto-merge, and asking
+        # costs a call.
+        position = None
+        if auto_merge and fully_approved and full.get("target_branch"):
+            position = self._train_position(project_path, full["target_branch"], iid)
+        if position is not None:
+            status = model.MERGE_TRAIN
         return mr_key(project_path, iid), {
             "title": full.get("title", ""),
             "task": task.label if task else "",
             "task_url": task.url if task else None,
             "status": status,
-            "fully_approved": bool(approvals.get("approved")),
+            "fully_approved": fully_approved,
             "approval_required": approval_required,
             "has_conflicts": bool(full.get("has_conflicts")),
             "threads_await_user": threads_await_user,
             "auto_merge": auto_merge,
+            "merge_train_position": position,
             "approvals": [u for u in approvers if u],
             "note_count": full.get("user_notes_count", 0),
             "project_path": project_path,
@@ -169,6 +178,18 @@ class GitLab:
             "web_url": full.get("web_url"),
             "last_checked": datetime.now(UTC).isoformat(),
         }
+
+    def _train_position(self, project_path: str, target_branch: str, iid: int) -> int | None:
+        """Where the MR sits on its target branch's merge train, from 1, or None
+        when it is not on it. A project without merge trains lists an empty one;
+        an instance without them, or one that does not answer here, leaves the MR
+        to read as auto-merge."""
+        train = f"projects/{quote(project_path, safe='')}/merge_trains/{quote(target_branch, safe='')}"
+        try:
+            cars = self.api(f"{train}?scope=active&sort=asc&per_page=100") or []
+        except ForgeError:
+            return None
+        return next((i for i, car in enumerate(cars, 1) if (car.get("merge_request") or {}).get("iid") == iid), None)
 
     def _pages(self, path: str) -> list[dict]:
         """Every item of a listing, up to ten pages of a hundred."""

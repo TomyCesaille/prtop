@@ -173,6 +173,33 @@ class OpenMergeRequests(unittest.TestCase):
                 responses = open_mr("mergeable", merge_when_pipeline_succeeds=True, head_pipeline=pipeline)
                 self.assertEqual(FakeGitLab(responses).open_merge_requests(NoTasks())[KEY]["status"], model.MERGEABLE)
 
+    TRAIN = f"projects/{ENCODED}/merge_trains/main?scope=active&sort=asc&per_page=100"
+
+    def on_auto_merge(self, train=None, approved=True):
+        responses = open_mr("ci_still_running", merge_when_pipeline_succeeds=True, target_branch="main")
+        responses[f"{MR}/approvals"] = {"approved": approved, "approvals_required": 1, "approved_by": []}
+        if train is not None:
+            responses[self.TRAIN] = train
+        return responses
+
+    def test_an_mr_on_its_branchs_merge_train_reads_where_it_sits(self):
+        train = [{"merge_request": {"iid": 3}}, {"merge_request": {"iid": 7}}]
+        entry = FakeGitLab(self.on_auto_merge(train)).open_merge_requests(NoTasks())[KEY]
+        self.assertEqual((entry["status"], entry["merge_train_position"]), (model.MERGE_TRAIN, 2))
+
+    def test_an_mr_set_to_auto_merge_but_off_the_train_keeps_its_state(self):
+        entry = FakeGitLab(self.on_auto_merge([{"merge_request": {"iid": 3}}])).open_merge_requests(NoTasks())[KEY]
+        self.assertEqual((entry["status"], entry["merge_train_position"]), (model.CI_RUNNING, None))
+
+    def test_a_train_gitlab_cannot_list_leaves_the_mr_to_read_as_auto_merge(self):
+        entry = FakeGitLab(self.on_auto_merge()).open_merge_requests(NoTasks())[KEY]
+        self.assertEqual((entry["status"], entry["auto_merge"]), (model.CI_RUNNING, True))
+
+    def test_an_mr_still_awaiting_approval_is_not_looked_for_on_a_train(self):
+        forge = FakeGitLab(self.on_auto_merge(approved=False))
+        forge.open_merge_requests(NoTasks())
+        self.assertNotIn(self.TRAIN, forge.calls)
+
     def test_an_mr_set_to_merge_when_its_checks_pass_is_on_auto_merge(self):
         entry = FakeGitLab(open_mr(merge_when_pipeline_succeeds=True)).open_merge_requests(NoTasks())[KEY]
         self.assertTrue(entry["auto_merge"])

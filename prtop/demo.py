@@ -32,6 +32,7 @@ def _mr(repo: str, iid: int, title: str, task_id: str = "", task: str = "", **fi
         "has_conflicts": False,
         "threads_await_user": True,
         "auto_merge": False,
+        "merge_train_position": None,
         **fields,
     }
 

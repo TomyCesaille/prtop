@@ -124,6 +124,11 @@ Adding a state means choosing its mark first and its glyph last. The
 - `ci_must_pass` stands for any head pipeline that did not succeed and is not
   running, so the merge request's `head_pipeline.status` says what it waits on:
   failed, canceled or missing is on you, created or scheduled starts by itself.
+- A merge request on a merge train reports `ci_still_running` with
+  `merge_when_pipeline_succeeds`, like one waiting on its own pipeline. The
+  train of its target branch, `merge_trains/:target_branch?scope=active`, says
+  which it is and where it sits; it is asked for only about approved merge
+  requests set to auto-merge, and lists nothing where merge trains are off.
 - Right after a merge, the branch pipeline may not exist yet: the merge commit's
   pipeline is looked for a few times before the latest one stands in.
 
@@ -189,7 +194,7 @@ where GitLab's carry `project_path` and `iid`, and a deployment carries `ref`,
   "open_mrs": {
     "acme/web!1931": { "title", "task", "task_url", "status", "fully_approved",
                        "approval_required", "has_conflicts", "threads_await_user",
-                       "auto_merge", "approvals", "note_count",
+                       "auto_merge", "merge_train_position", "approvals", "note_count",
                        "project_path", "iid", "web_url", "last_checked" }
   },
   "deployments": {

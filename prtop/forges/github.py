@@ -53,7 +53,7 @@ PULL_REQUESTS = """
 query($ids: [ID!]!) {
   nodes(ids: $ids) {
     ... on PullRequest {
-      number title url isDraft headRefName
+      number title url isDraft isInMergeQueue headRefName
       repository { nameWithOwner viewerPermission }
       reviewDecision mergeable mergeStateStatus autoMergeRequest { enabledAt }
       commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
@@ -154,6 +154,8 @@ def review_state(pr: dict, threads: Callable[[], list[dict]], login: str) -> tup
     decision = pr.get("reviewDecision")
     if pr.get("isDraft"):
         return model.DRAFT, True
+    if pr.get("isInMergeQueue"):
+        return model.MERGE_TRAIN, True
     if pr.get("mergeable") == "CONFLICTING" or merge_state == "DIRTY":
         return model.CONFLICTS, True
     if decision == "CHANGES_REQUESTED":
@@ -339,6 +341,8 @@ class GitHub:
             "has_conflicts": pr.get("mergeable") == "CONFLICTING",
             "threads_await_user": threads_await_user,
             "auto_merge": auto_merges(pr),
+            # GitHub does not say whether a queue position counts from 0 or 1.
+            "merge_train_position": None,
             "repo": repo,
             "number": number,
             "web_url": pr.get("url"),
