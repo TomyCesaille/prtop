@@ -49,7 +49,7 @@ def live_view() -> list[str]:
     table = view.table(1000)
     width = max(display_width(unhighlighted(line)) for line in table)
     # The top line and a blank, the table, a blank and the key bar.
-    return view.frame(width, 2 + len(table) + 2, False, 23.0)
+    return view.frame(width, 2 + len(table) + 2, None, 23.0)
 
 
 def unhighlighted(line: str) -> str:

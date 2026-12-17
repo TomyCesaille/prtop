@@ -36,6 +36,8 @@ DEFAULT_DELAY = 30
 # How long a key may wait to be read, and so how often the countdown and the
 # window size are looked at.
 TICK = 0.2
+# Past this many seconds, the status line counts how long the fetch has run.
+SLOW_FETCH = 3
 # The narrowest the title and task columns get; past that, lines are cut at the
 # window edge.
 NARROWEST = 16
@@ -213,12 +215,13 @@ class View:
                 self.changed_at = now
         self.report, self.fetched_at = outcome.report, now
 
-    def status_line(self, fetching: bool, seconds_left: float) -> str:
+    def status_line(self, fetching: float | None, seconds_left: float) -> str:
+        """`fetching` is how long the fetch in flight has run, None between fetches."""
         parts = [self.title]
         if self.fetched_at is not None:
             parts.append(f"fetched {self.fetched_at:%H:%M:%S}")
-        if fetching:
-            parts.append("fetching…")
+        if fetching is not None:
+            parts.append(f"fetching… ({_duration(math.floor(fetching))})" if fetching > SLOW_FETCH else "fetching…")
         elif self.paused:
             parts.append("paused")
         else:
@@ -245,7 +248,7 @@ class View:
             for row, line in zip(rows, fit(self.report, columns))
         ]
 
-    def frame(self, columns: int, lines: int, fetching: bool, seconds_left: float) -> list[str]:
+    def frame(self, columns: int, lines: int, fetching: float | None, seconds_left: float) -> list[str]:
         top = [self.status_line(fetching, seconds_left), *self.messages[-MESSAGE_LINES:], ""]
         body = [clip(line, columns) for line in HELP] if self.help else self.table(columns)
         room = max(0, lines - len(top) - 1)
@@ -273,6 +276,7 @@ def run(
     error in the status area."""
     view = View(title)
     next_fetch, fetches, fetch_now = clock(), 0, False
+    fetch_started = next_fetch
     while True:
         outcome = fetcher.poll()
         if outcome is not None:
@@ -287,9 +291,11 @@ def run(
         if not fetcher.busy and (fetch_now or (not view.paused and clock() >= next_fetch)):
             fetch_now = False
             fetcher.start()
+            fetch_started = clock()
 
         columns, lines = terminal.size()
-        terminal.draw(view.frame(columns, lines, fetcher.busy, next_fetch - clock()))
+        fetching = clock() - fetch_started if fetcher.busy else None
+        terminal.draw(view.frame(columns, lines, fetching, next_fetch - clock()))
 
         for key in terminal.read_keys(TICK):
             if key in QUIT_KEYS:

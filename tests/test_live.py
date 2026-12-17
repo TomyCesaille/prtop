@@ -137,6 +137,40 @@ class LiveView(unittest.TestCase):
         self.assertTrue(status.startswith("gitlab.example.com · fetched 14:00:00 · next in 2"), status)
         self.assertIn("next in 30s", self.terminal.frames[1][0])
 
+    def slow_fetch(self, seconds):
+        fetcher = Fetcher(self.fetch, submit=inline)
+        started = []
+        fetcher.start = lambda: started.append(self.now) or Fetcher.start(fetcher)
+        fetcher.poll = lambda: Fetcher.poll(fetcher) if not started or self.now >= started[-1] + seconds else None
+        return fetcher
+
+    def statuses(self):
+        return [re.search(r"fetching…( \(.*?\))?|next in \S+", shown(f[0])).group() for f in self.terminal.frames]
+
+    def test_a_fetch_past_3_seconds_counts_how_long_it_has_run(self):
+        self.run_view(keys=[(6, "q")], fetcher=self.slow_fetch(10))
+        counted = [status for status in self.statuses() if status != "fetching…"]
+        self.assertIn("fetching…", self.statuses()[:15])
+        self.assertEqual(counted[0], "fetching… (3s)")
+        self.assertIn("fetching… (5s)", counted)
+
+    def test_a_fetch_past_a_minute_counts_in_minutes(self):
+        self.run_view(keys=[(66, "q")], fetcher=self.slow_fetch(90))
+        self.assertEqual(self.statuses()[-1], "fetching… (1m 05s)")
+
+    def test_a_fetch_that_comes_back_in_time_never_shows_a_count(self):
+        self.run_view(keys=[(40, "q")], fetcher=self.slow_fetch(2.5))
+        self.assertFalse(any("(" in status for status in self.statuses()))
+        self.assertIn("fetching…", self.statuses())
+
+    def test_the_count_starts_again_with_each_fetch(self):
+        self.run_view(keys=[(45, "q")], fetcher=self.slow_fetch(5))
+        statuses = self.statuses()
+        between = statuses.index("next in 30s")
+        second = [status for status in statuses[between:] if status.startswith("fetching")]
+        self.assertEqual(second[:2], ["fetching…", "fetching…"])
+        self.assertIn("fetching… (4s)", second)
+
     def test_the_key_bar_sits_on_the_last_line_of_the_window(self):
         self.run_view(keys=[(1, "q")], size=(160, 20))
         frame = self.last_frame()
