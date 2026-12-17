@@ -1,11 +1,12 @@
 """How a merged change is followed to production, whichever forge reports it."""
 
 import unittest
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 from prtop import model
 from prtop.config import Config
-from prtop.forges.pipelines import ProdJobs, after_merge, classify_pending, judge_deployments
+from prtop.forges.pipelines import ProdJobs, after_merge, classify_pending, judge_deployments, timestamp
 from prtop.model import DeployState, ForgeError
 
 _defaults = Config(state_dir=Path("unused"))
@@ -14,6 +15,21 @@ PROD_JOBS = ProdJobs(_defaults.deploy_job_pattern, _defaults.primary_deploy_job_
 
 def job(status, name="deploy_production", id=1):
     return {"name": name, "status": status, "id": id}
+
+
+class Timestamps(unittest.TestCase):
+    def test_a_forge_time_keeps_its_offset(self):
+        self.assertEqual(timestamp("2026-12-07T14:12:42.859Z"), datetime(2026, 12, 7, 14, 12, 42, 859000, tzinfo=UTC))
+        self.assertEqual(timestamp("2026-12-07T15:12:42+01:00").utcoffset(), timedelta(hours=1))
+        self.assertEqual(timestamp("2026-12-07T15:12:42+01:00").tzinfo, timezone(timedelta(hours=1)))
+
+    def test_a_time_without_an_offset_reads_as_utc(self):
+        self.assertEqual(timestamp("2026-12-07T14:12:42"), datetime(2026, 12, 7, 14, 12, 42, tzinfo=UTC))
+
+    def test_a_missing_or_unreadable_time_leaves_the_row_undated(self):
+        for text in (None, "", "2026-12-07 14:12:42 UTC", 1765116762):
+            with self.subTest(text):
+                self.assertIsNone(timestamp(text))
 
 
 class PendingDeploys(unittest.TestCase):

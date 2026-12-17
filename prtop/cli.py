@@ -43,6 +43,9 @@ DEFAULT_WATCH_CAP = 7200
 # live view, one-shot tables and watches running together share their calls
 # to the forges.
 FRESH_FOR = timedelta(seconds=10)
+# A failed deployment nobody repaired in this long is left as it is: it stops
+# being tracked, rather than sitting on top of the deploy rows for good.
+GIVE_UP_AFTER = timedelta(days=8)
 
 
 def track_merges(forge: Forge, current: dict, previous: dict, deployments: dict) -> dict:
@@ -64,16 +67,26 @@ def track_merges(forge: Forge, current: dict, previous: dict, deployments: dict)
     return unconfirmed
 
 
-def unfinished_deployments(forge: Forge, deployments: dict) -> dict[str, model.DeployState]:
-    """Where each tracked deployment stands; the ones that finished stop being tracked."""
+def left_failed(state: model.DeployState, now: datetime) -> bool:
+    return state.kind in model.FAILED and state.since is not None and now - state.since >= GIVE_UP_AFTER
+
+
+def unfinished_deployments(forge: Forge, deployments: dict, now: datetime) -> dict[str, model.DeployState]:
+    """Where each tracked deployment stands. The ones that finished stop being
+    tracked, and so do failures left as they are for `GIVE_UP_AFTER`."""
     states = forge.deploy_states(deployments)
     for key, state in states.items():
         if state.kind in model.FINISHED:
             deployments.pop(key)
+        elif left_failed(state, now):
+            deployments.pop(key)
+            # A row leaving otherwise means it reached production or had nothing to deploy.
+            failure = state.kind.replace("_", " ")
+            print(f"prtop: {key}: {failure} since {state.since:%Y-%m-%d}, no longer followed", file=sys.stderr)
     return {key: state for key, state in states.items() if key in deployments}
 
 
-def check_forge(config: Config, forge: Forge, tasks: TaskSource) -> tuple[list[Row], list[Row]]:
+def check_forge(config: Config, forge: Forge, tasks: TaskSource, now: datetime) -> tuple[list[Row], list[Row]]:
     """One forge's open rows and deploy rows, against its own state file."""
     state_file = config.state_file(forge.host)
     state = load_state(state_file)
@@ -96,7 +109,7 @@ def check_forge(config: Config, forge: Forge, tasks: TaskSource) -> tuple[list[R
         known = {**known, **track_merges(forge, known, previous, deployments)}
     state["open_mrs"] = known
 
-    deploy_states = unfinished_deployments(forge, deployments) if config.deploy_tracking else {}
+    deploy_states = unfinished_deployments(forge, deployments, now) if config.deploy_tracking else {}
     ids = model.short_ids([*open_mrs, *deploy_states])
     open_rows = (
         [unreachable_row(forge.host)] if error is not None
@@ -107,12 +120,17 @@ def check_forge(config: Config, forge: Forge, tasks: TaskSource) -> tuple[list[R
     return open_rows, deploy_rows
 
 
-def run_check(config: Config, forges: list[Forge], tasks: TaskSource) -> Report:
+def run_check(
+    config: Config,
+    forges: list[Forge],
+    tasks: TaskSource,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
+) -> Report:
     """One table for every forge: their rows sort together, by mark first."""
     open_rows: list[Row] = []
     deploy_rows: list[Row] = []
     for forge in forges:
-        forge_open, forge_deploy = check_forge(config, forge, tasks)
+        forge_open, forge_deploy = check_forge(config, forge, tasks, now())
         open_rows += forge_open
         deploy_rows += forge_deploy
     open_rows, deploy_rows = by_severity(open_rows), by_severity(deploy_rows)
@@ -133,7 +151,7 @@ def fetch_report(
     `FRESH_FOR` old, a fetch of this one's otherwise."""
     report = load_report(config, now(), FRESH_FOR)
     if report is None:
-        report = run_check(config, forges, tasks)
+        report = run_check(config, forges, tasks, now)
         save_report(config, report, now())
     return report
 

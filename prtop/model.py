@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable
+from datetime import datetime
 from typing import NamedTuple
 
 
@@ -69,6 +70,10 @@ CHECK_FAILED = "check_failed"
 # finished without a production job to put it there.
 FINISHED = (SHIPPED, NO_PROD_JOB)
 
+# The kinds a person has to repair. Left as they are for long enough, they end
+# the tracking too.
+FAILED = (PIPELINE_FAILED, PROD_FAILED)
+
 
 class DeployState(NamedTuple):
     kind: str
@@ -76,3 +81,5 @@ class DeployState(NamedTuple):
     detail: str = ""
     # Where to act on it: the page a manual production job is triggered from.
     url: str | None = None
+    # When the pipeline behind the kind last moved; a failure dates from it.
+    since: datetime | None = None

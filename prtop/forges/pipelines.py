@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Hashable
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 
 from prtop import model
 from prtop.model import DeployState, ForgeError
@@ -23,6 +24,16 @@ PIPELINE_INFLIGHT = {
 # excluded: it means the job is blocked behind an untriggered gate, i.e. still
 # awaiting, not deploying.
 PROD_DEPLOYING = {"running", "pending", "preparing", "scheduled", "waiting_for_resource"}
+
+
+def timestamp(text: str | None) -> datetime | None:
+    """A forge's ISO 8601 time, in UTC when it names no offset. None when it is
+    missing or unreadable: one odd answer leaves a row undated, the fetch whole."""
+    try:
+        moment = datetime.fromisoformat(text)
+    except (TypeError, ValueError):
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 class ProdJobs:
