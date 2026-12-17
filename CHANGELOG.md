@@ -8,7 +8,7 @@ prtop's user-facing changes, newest first. The format follows
 
 ### Changed
 
-- The Chocolatey package carries Python 3.14.10 and its security fixes.
+- The Chocolatey package carries Python 3.14.11 and its security fixes.
 
 ### Fixed
 
