@@ -16,7 +16,8 @@ prtop's user-facing changes, newest first. The format follows
   row uses before cutting lines.
 - A merge request on a GitLab merge train reads `🚂 merge train, position 2`,
   and a pull request in a GitHub merge queue `🚂 merge train`, both on a machine
-  (`.`), where they read as `CI running` or `mergeable`.
+  (`.`), where they read as `CI running` or `mergeable`. Each move along the
+  train wakes `prtop watch`.
 
 ### Changed
 

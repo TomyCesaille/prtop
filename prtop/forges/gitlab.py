@@ -182,13 +182,15 @@ class GitLab:
     def _train_position(self, project_path: str, target_branch: str, iid: int) -> int | None:
         """Where the MR sits on its target branch's merge train, from 1, or None
         when it is not on it. A project without merge trains lists an empty one;
-        an instance without them, or one that does not answer here, leaves the MR
-        to read as auto-merge."""
+        an instance without them (404), or a token not allowed to read them (403),
+        leaves the MR to read as auto-merge."""
         train = f"projects/{quote(project_path, safe='')}/merge_trains/{quote(target_branch, safe='')}"
         try:
             cars = self.api(f"{train}?scope=active&sort=asc&per_page=100") or []
-        except ForgeError:
-            return None
+        except ForgeError as e:
+            if "(HTTP 404)" in str(e) or "(HTTP 403)" in str(e):
+                return None
+            raise
         return next((i for i, car in enumerate(cars, 1) if (car.get("merge_request") or {}).get("iid") == iid), None)
 
     def _pages(self, path: str) -> list[dict]:

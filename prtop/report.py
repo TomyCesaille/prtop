@@ -59,9 +59,8 @@ REVIEW_SIGNAL = {
     model.MERGE_TRAIN:         (RUNNING, "🚂", "merge train"),
 }
 
-# These already name the approval state; the suffix would repeat it. Only an
-# approved merge request joins a merge train.
-_APPROVAL_IMPLIED = (model.DRAFT, model.AWAITING_REVIEW, model.MERGE_TRAIN)
+# These already name the approval state; the suffix would repeat it.
+_APPROVAL_IMPLIED = (model.DRAFT, model.AWAITING_REVIEW)
 
 DEPLOY_SIGNAL = {
     model.PIPELINE_RUNNING: (RUNNING, "⏳ pipeline {detail}"),

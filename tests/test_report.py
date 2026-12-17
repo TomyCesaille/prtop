@@ -74,7 +74,7 @@ def all_status_cells():
                 for approval_required in (True, False):
                     yield fmt_status(status, approved, False, approval_required=approval_required,
                                      auto_merge=auto_merge)[1]
-    yield fmt_status(model.MERGE_TRAIN, True, False, auto_merge=True, train_position=99)[1]
+    yield fmt_status(model.MERGE_TRAIN, True, False, auto_merge=True, train_position=100)[1]
     for pipeline_status in PIPELINE_STATES:
         job_lists = [[]] + [[{"name": "deploy_production", "status": s, "id": 1}] for s in JOB_STATES]
         for jobs in job_lists:

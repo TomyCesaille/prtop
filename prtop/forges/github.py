@@ -154,10 +154,10 @@ def review_state(pr: dict, threads: Callable[[], list[dict]], login: str) -> tup
     decision = pr.get("reviewDecision")
     if pr.get("isDraft"):
         return model.DRAFT, True
-    if pr.get("isInMergeQueue"):
-        return model.MERGE_TRAIN, True
     if pr.get("mergeable") == "CONFLICTING" or merge_state == "DIRTY":
         return model.CONFLICTS, True
+    if pr.get("isInMergeQueue"):
+        return model.MERGE_TRAIN, True
     if decision == "CHANGES_REQUESTED":
         return model.CHANGES_REQUESTED, True
     if merge_state in MERGE_STATE:

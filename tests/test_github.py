@@ -212,6 +212,14 @@ class ReviewStates(unittest.TestCase):
         pr = pull_request(decision="APPROVED", isInMergeQueue=True, autoMergeRequest={"enabledAt": "x"})
         self.assertEqual(state_of(pr), (model.MERGE_TRAIN, "🚂 merge train"))
 
+    def test_a_queued_pull_request_github_blocks_reads_as_a_merge_train_without_asking_for_threads(self):
+        pr = pull_request(decision="APPROVED", merge_state="BLOCKED", isInMergeQueue=True)
+        self.assertEqual(review_state(pr, never_asked, ME)[0], model.MERGE_TRAIN)
+
+    def test_conflicts_outrank_the_merge_queue(self):
+        pr = pull_request(decision="APPROVED", merge_state="DIRTY", isInMergeQueue=True)
+        self.assertEqual(review_state(pr, never_asked, ME)[0], model.CONFLICTS)
+
     def test_failing_checks_the_branch_does_not_require_leave_it_mergeable(self):
         pr = pull_request(decision="APPROVED", merge_state="UNSTABLE", checks="FAILURE")
         self.assertEqual(review_state(pr, never_asked, ME)[0], model.MERGEABLE)
