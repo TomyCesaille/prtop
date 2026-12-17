@@ -221,7 +221,7 @@ class View:
         if self.fetched_at is not None:
             parts.append(f"fetched {self.fetched_at:%H:%M:%S}")
         if fetching is not None:
-            parts.append(f"fetching… ({_duration(math.floor(fetching))})" if fetching > SLOW_FETCH else "fetching…")
+            parts.append(f"fetching… ({_duration(int(fetching))})" if fetching > SLOW_FETCH else "fetching…")
         elif self.paused:
             parts.append("paused")
         else:

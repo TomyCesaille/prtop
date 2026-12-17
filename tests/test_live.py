@@ -154,6 +154,11 @@ class LiveView(unittest.TestCase):
         self.assertEqual(counted[0], "fetching… (3s)")
         self.assertIn("fetching… (5s)", counted)
 
+    def test_the_count_shows_only_once_a_fetch_has_run_longer_than_3_seconds(self):
+        view = live.View("gitlab.example.com")
+        self.assertEqual(view.status_line(3.0, 0), "gitlab.example.com · fetching…")
+        self.assertEqual(view.status_line(3.01, 0), "gitlab.example.com · fetching… (3s)")
+
     def test_a_fetch_past_a_minute_counts_in_minutes(self):
         self.run_view(keys=[(66, "q")], fetcher=self.slow_fetch(90))
         self.assertEqual(self.statuses()[-1], "fetching… (1m 05s)")
