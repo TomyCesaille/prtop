@@ -58,7 +58,11 @@ tools, one per forge.
   of their own but never turn the tab orange.
 - **Your own unresolved threads are hints, not feedback.** A thread only you wrote
   in reads as `awaiting review`, or as `resolve own threads` once the merge request
-  is approved. One note from anyone else makes it `unresolved threads`.
+  is approved or needs no approval. One note from anyone else makes it
+  `unresolved threads`.
+- **The Status cell names an approval only where the forge requires one.** A
+  GitLab project with no approval required, or a GitHub repository requiring no
+  review, reads `✅ mergeable`, never `approved`.
 - **Conflicts outrank the review state.** GitLab reports `has_conflicts` apart from
   `detailed_merge_status`, which can still say `not_approved`; GitHub reports
   `mergeable: CONFLICTING` apart from a draft.
@@ -134,7 +138,8 @@ Adding a state means choosing its mark first and its glyph last. The
   unresolved: the listing stays at a few rate-limit points a fetch.
 - `mergeStateStatus` is the same whoever asks. `viewerPermission` decides whether
   a mergeable pull request is yours to merge or its maintainers'; an empty
-  `reviewDecision` (no review required) counts as approved only for who can merge.
+  `reviewDecision` (no review required) leaves nothing to approve only for who
+  can merge, and the Status cell names no approval either way.
 - `gh api graphql` exits 1 whenever the response carries errors, data included.
   `GitHub.query` keeps the data and reports the errors on stderr: an organization
   whose single sign-on the token lacks hides its pull requests without hiding the
@@ -180,7 +185,8 @@ where GitLab's carry `project_path` and `iid`, and a deployment carries `ref`,
 {
   "open_mrs": {
     "acme/web!1931": { "title", "task", "task_url", "status", "fully_approved",
-                       "has_conflicts", "threads_await_user", "approvals", "note_count",
+                       "approval_required", "has_conflicts", "threads_await_user",
+                       "approvals", "note_count",
                        "project_path", "iid", "web_url", "last_checked" }
   },
   "deployments": {
