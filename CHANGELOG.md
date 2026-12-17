@@ -10,6 +10,12 @@ prtop's user-facing changes, newest first. The format follows
 
 - The Chocolatey package carries Python 3.14.10 and its security fixes.
 
+### Fixed
+
+- A merge request in a project that requires no approval, or a pull request in
+  a repository that requires no review, no longer reads as approved: it reads
+  `✅ mergeable`, and its other states name no approval.
+
 ## [0.3.0] - 2026-11-30
 
 ### Added

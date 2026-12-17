@@ -60,7 +60,7 @@ def open_mr(detailed_status="not_approved", **fields):
         LIST_ALL: [{"iid": 7, "references": {"full": f"{PROJECT}!7"}}],
         MR_DETAIL: {"title": "feat: x", "detailed_merge_status": detailed_status,
              "web_url": f"https://{HOST}/{PROJECT}/-/merge_requests/7", **fields},
-        f"{MR}/approvals": {"approved": False, "approved_by": []},
+        f"{MR}/approvals": {"approved": False, "approvals_required": 1, "approved_by": []},
     }
 
 
@@ -129,6 +129,30 @@ class OpenMergeRequests(unittest.TestCase):
         forge = FakeGitLab(open_mr("requested_changes", diverged_commits_count=2))
         entry = forge.open_merge_requests(NoTasks())[KEY]
         self.assertEqual(entry["status"], model.CHANGES_REQUESTED)
+
+    def test_an_mr_short_of_its_approvals_is_unapproved(self):
+        entry = FakeGitLab(open_mr()).open_merge_requests(NoTasks())[KEY]
+        self.assertEqual((entry["fully_approved"], entry["approval_required"]), (False, True))
+
+    def test_an_approval_is_required_once_any_rule_asks_for_one(self):
+        responses = open_mr("mergeable")
+        responses[f"{MR}/approvals"] = {"approved": True, "approvals_required": 2,
+                                        "approved_by": [{"user": {"username": "alice"}}]}
+        entry = FakeGitLab(responses).open_merge_requests(NoTasks())[KEY]
+        self.assertEqual((entry["fully_approved"], entry["approval_required"]), (True, True))
+        self.assertEqual(entry["approvals"], ["alice"])
+
+    def test_a_project_requiring_no_approval_needs_nobody_to_approve(self):
+        responses = open_mr("mergeable")
+        responses[f"{MR}/approvals"] = {"approved": True, "approvals_required": 0, "approved_by": []}
+        entry = FakeGitLab(responses).open_merge_requests(NoTasks())[KEY]
+        self.assertEqual((entry["fully_approved"], entry["approval_required"]), (True, False))
+
+    def test_an_instance_without_approval_rules_needs_nobody_to_approve(self):
+        responses = open_mr("mergeable")
+        responses[f"{MR}/approvals"] = {"approved": False, "approved_by": []}
+        entry = FakeGitLab(responses).open_merge_requests(NoTasks())[KEY]
+        self.assertEqual((entry["fully_approved"], entry["approval_required"]), (True, False))
 
     def test_a_merge_status_gitlab_adds_later_passes_through_raw(self):
         entry = FakeGitLab(open_mr("some_status_from_the_future")).open_merge_requests(NoTasks())[KEY]

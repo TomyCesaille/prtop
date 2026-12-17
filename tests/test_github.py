@@ -155,7 +155,8 @@ def state_of(pr, threads=()):
     entry = FakeGitHub(authored=[pr], threads={pr["number"]: list(threads)}).open_merge_requests(NoTasks())
     (only,) = entry.values()
     return only["status"], fmt_status(
-        only["status"], only["fully_approved"], only["has_conflicts"], only["threads_await_user"]
+        only["status"], only["fully_approved"], only["has_conflicts"], only["threads_await_user"],
+        only["approval_required"],
     )[1]
 
 
@@ -189,8 +190,8 @@ class ReviewStates(unittest.TestCase):
         pr = pull_request(decision="APPROVED", merge_state="UNSTABLE", checks="FAILURE")
         self.assertEqual(review_state(pr, never_asked, ME)[0], model.MERGEABLE)
 
-    def test_a_repository_that_requires_no_review_counts_the_pull_request_approved(self):
-        self.assertEqual(state_of(pull_request(decision=None, merge_state="HAS_HOOKS"))[1], "✅ mergeable, approved")
+    def test_a_repository_that_requires_no_review_reads_mergeable_without_claiming_an_approval(self):
+        self.assertEqual(state_of(pull_request(decision=None, merge_state="HAS_HOOKS"))[1], "✅ mergeable")
 
     def test_a_mergeable_pull_request_in_someone_elses_repository_waits_on_its_maintainers(self):
         for permission in ("READ", "TRIAGE", None):
@@ -202,7 +203,9 @@ class ReviewStates(unittest.TestCase):
     def test_a_repository_requiring_no_review_approves_nothing_for_who_cannot_merge(self):
         pr = pull_request(decision=None, merge_state="BLOCKED", checks="PENDING")
         pr["repository"]["viewerPermission"] = "READ"
-        self.assertEqual(state_of(pr)[1], "⏳ CI running, unapproved")
+        (entry,) = FakeGitHub(authored=[pr]).open_merge_requests(NoTasks()).values()
+        self.assertEqual((entry["fully_approved"], entry["approval_required"]), (False, False))
+        self.assertEqual(state_of(pr)[1], "⏳ CI running")
 
     def test_unresolved_threads_do_not_hide_a_pull_request_github_would_merge(self):
         pr = pull_request(decision="APPROVED", merge_state="CLEAN", threads=[False])

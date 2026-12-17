@@ -28,6 +28,7 @@ def _mr(repo: str, iid: int, title: str, task_id: str = "", task: str = "", **fi
         "web_url": f"https://{HOST}/acme/{repo}/-/merge_requests/{iid}",
         "status": model.AWAITING_REVIEW,
         "fully_approved": False,
+        "approval_required": True,
         "has_conflicts": False,
         "threads_await_user": True,
         **fields,

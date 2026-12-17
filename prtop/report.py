@@ -86,8 +86,10 @@ def fmt_status(
     fully_approved: bool,
     has_conflicts: bool,
     threads_await_user: bool = True,
+    approval_required: bool = True,
 ) -> tuple[str, str]:
-    """(severity mark, Status cell) for an open MR."""
+    """(severity mark, Status cell) for an open MR. Where the forge requires no
+    approval, nothing on approvals stands in the way, and the cell names none."""
     # A forge can report conflicts independently of the review state, which may
     # still read "awaiting review". Conflicts win: they are on you whatever the
     # review state says.
@@ -99,7 +101,7 @@ def fmt_status(
         # the review is what the MR actually waits on.
         status = OWN_THREADS_UNRESOLVED if fully_approved else model.AWAITING_REVIEW
     mark, glyph, label = status_signal(status, fully_approved)
-    if status not in _APPROVAL_IMPLIED:
+    if approval_required and status not in _APPROVAL_IMPLIED:
         label += ", approved" if fully_approved else ", unapproved"
     return mark, f"{glyph} {label}"
 
@@ -182,7 +184,7 @@ class Row(NamedTuple):
 def open_row(mr_id: str, entry: dict) -> Row:
     mark, status = fmt_status(
         entry["status"], entry["fully_approved"], entry["has_conflicts"],
-        entry["threads_await_user"],
+        entry["threads_await_user"], entry["approval_required"],
     )
     task = entry.get("task") or "—"
     return Row(mark, entry["title"], task, linked_mr_id(entry, mr_id), status, entry.get("task_url"))

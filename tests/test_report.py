@@ -50,10 +50,11 @@ def row(mark, *, pr="`p!1`", status="s", title="title", task="task"):
 
 
 def mr(status=model.AWAITING_REVIEW, *, approved=False, conflicts=False, title="t", task="task",
-       threads_await_user=True):
+       threads_await_user=True, approval_required=True):
     return {
         "status": status,
         "fully_approved": approved,
+        "approval_required": approval_required,
         "has_conflicts": conflicts,
         "threads_await_user": threads_await_user,
         "title": title,
@@ -68,6 +69,7 @@ def all_status_cells():
     for status in (*REVIEW_SIGNAL, model.MERGEABLE):
         for approved in (False, True):
             yield fmt_status(status, approved, False)[1]
+        yield fmt_status(status, True, False, approval_required=False)[1]
     for pipeline_status in PIPELINE_STATES:
         job_lists = [[]] + [[{"name": "deploy_production", "status": s, "id": 1}] for s in JOB_STATES]
         for jobs in job_lists:
@@ -120,6 +122,14 @@ class SeverityMarks(unittest.TestCase):
     def test_every_other_state_spells_out_the_approval_beside_it(self):
         self.assertEqual(fmt_status(model.MERGEABLE, True, False)[1], "✅ mergeable, approved")
         self.assertEqual(fmt_status(model.CI_RUNNING, False, False)[1], "⏳ CI running, unapproved")
+
+    def test_where_no_approval_is_required_the_cell_claims_none(self):
+        self.assertEqual(fmt_status(model.MERGEABLE, True, False, approval_required=False), (ACT, "✅ mergeable"))
+        self.assertEqual(fmt_status(model.CI_FAILED, True, False, approval_required=False), (ACT, "❌ CI failed"))
+
+    def test_the_row_of_an_mr_needing_no_approval_reads_mergeable_alone(self):
+        r = open_row("p!1", mr(model.MERGEABLE, approved=True, approval_required=False))
+        self.assertEqual((r.mark, r.status), (ACT, "✅ mergeable"))
 
 
 class OwnThreads(unittest.TestCase):
