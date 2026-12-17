@@ -35,6 +35,7 @@ def entry(iid, status=model.AWAITING_REVIEW, *, approved=False, title=None):
         "approval_required": True,
         "has_conflicts": False,
         "threads_await_user": True,
+        "auto_merge": False,
         "project_path": "acme/web/frontend",
         "iid": iid,
         "web_url": f"https://{HOST}/acme/web/frontend/-/merge_requests/{iid}",

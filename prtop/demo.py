@@ -31,6 +31,7 @@ def _mr(repo: str, iid: int, title: str, task_id: str = "", task: str = "", **fi
         "approval_required": True,
         "has_conflicts": False,
         "threads_await_user": True,
+        "auto_merge": False,
         **fields,
     }
 
@@ -45,7 +46,8 @@ OPEN_MRS = dict([
         status=model.DRAFT),
     _mr("api", 2547, "fix(deps): bump idna for a security advisory"),
     _mr("worker", 812, "fix: retry webhook deliveries on a 502", "PROJ-138", "Webhook retries",
-        status=model.CI_RUNNING, fully_approved=True, web_url="https://github.com/acme/worker/pull/812"),
+        status=model.CI_RUNNING, fully_approved=True, auto_merge=True,
+        web_url="https://github.com/acme/worker/pull/812"),
 ])
 
 DEPLOYMENTS = [

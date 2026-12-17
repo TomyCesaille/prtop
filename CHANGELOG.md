@@ -6,6 +6,15 @@ prtop's user-facing changes, newest first. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The Status of a merge request set to auto-merge ends with `auto-merge`:
+  `👀 awaiting review, auto-merge`, and `prtop watch` wakes when auto-merge is
+  set or cancelled. Once mergeable and approved, it reads as on a machine (`.`),
+  since the forge merges it without you. The Status column is 12 cells wider to
+  hold it; in a window too narrow for that, the live view gives up the room no
+  row uses before cutting lines.
+
 ### Changed
 
 - The Chocolatey package carries Python 3.14.11 and its security fixes.

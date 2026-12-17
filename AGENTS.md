@@ -92,7 +92,8 @@ Adding a state means choosing its mark first and its glyph last. The
 - The Status column is floored at `STATUS_WIDTH`, the widest cell the vocabulary
   produces, so one merge request changing state does not reflow every row and
   `prtop watch` reports the row that moved rather than a table that shifted. A
-  longer label means raising the constant; a test enumerates the vocabulary.
+  longer label means raising the constant; a test enumerates the vocabulary. In
+  a window too narrow for the floor, the live view drops it before cutting lines.
 - Links are OSC 8 hyperlinks ended by BEL, which `plain` strips for comparisons
   and widths.
 
@@ -188,7 +189,7 @@ where GitLab's carry `project_path` and `iid`, and a deployment carries `ref`,
   "open_mrs": {
     "acme/web!1931": { "title", "task", "task_url", "status", "fully_approved",
                        "approval_required", "has_conflicts", "threads_await_user",
-                       "approvals", "note_count",
+                       "auto_merge", "approvals", "note_count",
                        "project_path", "iid", "web_url", "last_checked" }
   },
   "deployments": {

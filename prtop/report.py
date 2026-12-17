@@ -72,12 +72,15 @@ DEPLOY_SIGNAL = {
 }
 
 
-def status_signal(status: str, fully_approved: bool) -> tuple[str, str, str]:
+def status_signal(status: str, fully_approved: bool, auto_merge: bool = False) -> tuple[str, str, str]:
     # An unmapped status is a gap in this table, not a quiet state: surface it at
     # `?`, under its raw name, so a state the forge adds later can't sit
     # unnoticed at the bottom.
     if status == model.MERGEABLE:
-        return (ACT, "✅", "mergeable") if fully_approved else (PEOPLE, "👀", "mergeable")
+        if not fully_approved:
+            return PEOPLE, "👀", "mergeable"
+        # With auto-merge on, the forge merges it without you.
+        return (RUNNING if auto_merge else ACT), "✅", "mergeable"
     return REVIEW_SIGNAL.get(status, (ANSWER, "❔", status))
 
 
@@ -87,6 +90,7 @@ def fmt_status(
     has_conflicts: bool,
     threads_await_user: bool = True,
     approval_required: bool = True,
+    auto_merge: bool = False,
 ) -> tuple[str, str]:
     """(severity mark, Status cell) for an open MR. Where the forge requires no
     approval, nothing on approvals stands in the way, and the cell names none."""
@@ -100,9 +104,11 @@ def fmt_status(
         # reviewer. It blocks the merge once the MR is approved; before that,
         # the review is what the MR actually waits on.
         status = OWN_THREADS_UNRESOLVED if fully_approved else model.AWAITING_REVIEW
-    mark, glyph, label = status_signal(status, fully_approved)
+    mark, glyph, label = status_signal(status, fully_approved, auto_merge)
     if approval_required and status not in _APPROVAL_IMPLIED:
         label += ", approved" if fully_approved else ", unapproved"
+    if auto_merge:
+        label += ", auto-merge"
     return mark, f"{glyph} {label}"
 
 
@@ -184,7 +190,7 @@ class Row(NamedTuple):
 def open_row(mr_id: str, entry: dict) -> Row:
     mark, status = fmt_status(
         entry["status"], entry["fully_approved"], entry["has_conflicts"],
-        entry["threads_await_user"], entry["approval_required"],
+        entry["threads_await_user"], entry["approval_required"], entry["auto_merge"],
     )
     task = entry.get("task") or "—"
     return Row(mark, entry["title"], task, linked_mr_id(entry, mr_id), status, entry.get("task_url"))
@@ -247,11 +253,11 @@ TASK_MAX = 58
 TITLE_MAX_ALONE = TITLE_MAX + len(" | ") + TASK_MAX
 
 # The widest Status cell the vocabulary can produce
-# (`🔍 merge check running, unapproved`). Flooring the column there holds the
-# table at one width as MRs move between states, instead of reflowing the whole
-# thing on every check. A cell carrying text no vocabulary bounds — an unmapped
-# status, a `check failed:` message — still widens the column.
-STATUS_WIDTH = 34
+# (`🔍 merge check running, unapproved, auto-merge`). Flooring the column there
+# holds the table at one width as MRs move between states, instead of reflowing
+# the whole thing on every check. A cell carrying text no vocabulary bounds — an
+# unmapped status, a `check failed:` message — still widens the column.
+STATUS_WIDTH = 46
 
 HEADERS = ("", "PR title", "Task", "PR", "Status")
 MIN_WIDTHS = (0, 0, 0, 0, STATUS_WIDTH)
@@ -293,22 +299,24 @@ def render_report(
     *,
     title_max: int | None = None,
     task_max: int = TASK_MAX,
+    status_floor: bool = True,
 ) -> str:
     """`title_max` and `task_max` cap the two free-text columns, which the other
-    columns' fixed widths leave as the only ones to narrow."""
+    columns' fixed widths leave as the only ones to narrow. Without
+    `status_floor`, the Status column is as wide as its widest cell."""
     if not show_task:
         title_max = title_max or TITLE_MAX_ALONE
         cells = [
             None if r is None else (r.mark, truncate(r.title, title_max), r.pr, r.status)
             for r in rows
         ]
-        return render_table(HEADERS_WITHOUT_TASK, cells, MIN_WIDTHS_WITHOUT_TASK)
+        return render_table(HEADERS_WITHOUT_TASK, cells, MIN_WIDTHS_WITHOUT_TASK if status_floor else ())
     title_max = title_max or TITLE_MAX
     cells = [
         None if r is None else (r.mark, truncate(r.title, title_max), _task_cell(r, task_max), r.pr, r.status)
         for r in rows
     ]
-    return render_table(HEADERS, cells, MIN_WIDTHS)
+    return render_table(HEADERS, cells, MIN_WIDTHS if status_floor else ())
 
 
 NOTHING_OPEN = "No open merge requests or pending deploys."

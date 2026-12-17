@@ -151,13 +151,14 @@ class Fetcher:
 
 def fit(report: Report, columns: int) -> list[str]:
     """The table narrowed to `columns`: the task column gives way first, then
-    the title, and lines are cut at the window edge once both are at their
-    narrowest."""
+    the title, then the Status column's room for cells no row shows, and lines
+    are cut at the window edge once all three are at their narrowest."""
     body = [row for row in report.rows if row is not None]
     title_max, task_max = TITLE_MAX if report.show_task else TITLE_MAX_ALONE, TASK_MAX
+    status_floor = True
     while True:
         lines = render_report(
-            report.rows, report.show_task, title_max=title_max, task_max=task_max
+            report.rows, report.show_task, title_max=title_max, task_max=task_max, status_floor=status_floor
         ).splitlines()
         excess = max(map(display_width, lines)) - columns
         if excess <= 0:
@@ -166,6 +167,9 @@ def fit(report: Report, columns: int) -> list[str]:
             task_max = max(NARROWEST, min(task_max, max(len(r.task) for r in body)) - excess)
         elif title_max > NARROWEST:
             title_max = max(NARROWEST, min(title_max, max(len(r.title) for r in body)) - excess)
+        elif status_floor:
+            # Holding the table still between fetches matters less than its right border.
+            status_floor = False
         else:
             return [clip(line, columns) for line in lines]
 

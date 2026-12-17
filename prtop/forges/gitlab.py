@@ -124,12 +124,17 @@ class GitLab:
         approvals = self.api(f"{base}/approvals")
 
         detailed = full.get("detailed_merge_status", "unknown")
+        pipeline = (full.get("head_pipeline") or {}).get("status")
+        auto_merge = bool(full.get("merge_when_pipeline_succeeds"))
         # GitLab reports `not_approved` ahead of `need_rebase`, so an MR in review
         # that fell behind its target would only say so once approved.
         if detailed == "not_approved" and not full.get("draft") and full.get("diverged_commits_count"):
             detailed = "need_rebase"
+        # Auto-merge waits on the pipeline even where the project merges without
+        # one passing, and GitLab before 17.4 calls such an MR mergeable.
+        if detailed == "mergeable" and auto_merge and pipeline not in (None, "success", "skipped"):
+            detailed = "ci_must_pass"
         if detailed == "ci_must_pass":
-            pipeline = (full.get("head_pipeline") or {}).get("status")
             status = MUST_PASS_PIPELINE.get(pipeline, f"pipeline {pipeline}")
         else:
             status = REVIEW_STATUS.get(detailed, detailed)
@@ -156,6 +161,7 @@ class GitLab:
             "approval_required": approval_required,
             "has_conflicts": bool(full.get("has_conflicts")),
             "threads_await_user": threads_await_user,
+            "auto_merge": auto_merge,
             "approvals": [u for u in approvers if u],
             "note_count": full.get("user_notes_count", 0),
             "project_path": project_path,
