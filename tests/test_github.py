@@ -431,6 +431,12 @@ class Deployments(unittest.TestCase):
         rest = {RECENT_RUNS: listing(), **self.own(job("test", conclusion="failure"), conclusion="failure")}
         self.assertEqual(self.state(rest).kind, model.PIPELINE_FAILED)
 
+    def test_a_failure_dates_from_its_latest_run(self):
+        failed = {**run(5, conclusion="failure"), "updated_at": "2026-11-30T12:18:36Z"}
+        rest = {RECENT_RUNS: listing(), runs_for("abc"): listing(failed),
+                jobs_of(5): jobs(job("test", conclusion="failure"))}
+        self.assertEqual(self.state(rest).since, datetime(2026, 11, 30, 12, 18, 36, tzinfo=UTC))
+
     def test_runs_without_a_production_job_end_the_tracking(self):
         rest = {RECENT_RUNS: listing(), **self.own(job("test"))}
         self.assertIn(self.state(rest).kind, model.FINISHED)

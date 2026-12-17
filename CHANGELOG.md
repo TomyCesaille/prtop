@@ -17,6 +17,10 @@ prtop's user-facing changes, newest first. The format follows
   `✅ mergeable` where it read `✅ mergeable, approved` though nobody approved,
   and `⏳ CI running` where it read `⏳ CI running, unapproved` for who cannot
   merge it.
+- A merged merge request or pull request whose pipeline or production deploy
+  failed leaves the deploy rows once that failure has stood for 8 days, with a
+  `no longer followed` line on stderr, instead of staying there until a later
+  deploy carries it.
 
 ## [0.3.0] - 2026-11-30
 

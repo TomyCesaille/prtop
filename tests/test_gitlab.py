@@ -1,6 +1,7 @@
 """The GitLab forge, against canned API answers — no glab, no network."""
 
 import unittest
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest import mock
 
@@ -342,6 +343,16 @@ class Deployments(unittest.TestCase):
         self.assertEqual(state.kind, model.AWAITING_TRIGGER)
         self.assertEqual(state.url, f"https://{HOST}/{PROJECT}/-/commits/main?ref_type=HEADS")
         self.assertEqual(dep["prod_job_id"], 77)
+
+    def test_a_failure_dates_from_when_its_pipeline_last_moved(self):
+        forge = FakeGitLab({
+            self.PIPELINES: [],
+            f"projects/{ENCODED}/pipelines/10": {"status": "failed", "updated_at": "2026-12-07T14:12:42.859Z"},
+            f"projects/{ENCODED}/pipelines/10/jobs?per_page=100": [job("failed", "test")],
+        })
+        state = forge.deploy_states({"frontend!7": self.dep()})["frontend!7"]
+        self.assertEqual(state.kind, model.PIPELINE_FAILED)
+        self.assertEqual(state.since, datetime(2026, 12, 7, 14, 12, 42, 859000, tzinfo=UTC))
 
     def test_a_check_that_gets_no_answer_says_so_on_its_own_row(self):
         state = FakeGitLab({self.PIPELINES: []}).deploy_states({"frontend!7": self.dep()})["frontend!7"]
