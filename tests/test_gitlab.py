@@ -14,7 +14,7 @@ from prtop.forges.gitlab import (
     unresolved_threads_await_user,
 )
 from prtop.model import ForgeError, short_ids
-from prtop.report import REVIEW_SIGNAL
+from prtop.report import ACT, PEOPLE, REVIEW_SIGNAL, RUNNING, open_row
 from prtop.tasks import IssueTasks, NoTasks, task_source
 
 HOST = "gitlab.example.com"
@@ -134,25 +134,31 @@ class OpenMergeRequests(unittest.TestCase):
         entry = FakeGitLab(open_mr()).open_merge_requests(NoTasks())[KEY]
         self.assertEqual((entry["fully_approved"], entry["approval_required"]), (False, True))
 
-    def test_an_approval_is_required_once_any_rule_asks_for_one(self):
-        responses = open_mr("mergeable")
-        responses[f"{MR}/approvals"] = {"approved": True, "approvals_required": 2,
-                                        "approved_by": [{"user": {"username": "alice"}}]}
-        entry = FakeGitLab(responses).open_merge_requests(NoTasks())[KEY]
-        self.assertEqual((entry["fully_approved"], entry["approval_required"]), (True, True))
-        self.assertEqual(entry["approvals"], ["alice"])
+    def cell(self, approvals, detailed="mergeable"):
+        responses = open_mr(detailed)
+        responses[f"{MR}/approvals"] = approvals
+        r = open_row("frontend!7", FakeGitLab(responses).open_merge_requests(NoTasks())[KEY])
+        return r.mark, r.status
 
-    def test_a_project_requiring_no_approval_needs_nobody_to_approve(self):
-        responses = open_mr("mergeable")
-        responses[f"{MR}/approvals"] = {"approved": True, "approvals_required": 0, "approved_by": []}
-        entry = FakeGitLab(responses).open_merge_requests(NoTasks())[KEY]
-        self.assertEqual((entry["fully_approved"], entry["approval_required"]), (True, False))
+    def test_an_mr_that_got_the_approvals_its_project_requires_reads_approved(self):
+        approvals = {"approved": True, "approvals_required": 2, "approved_by": [{"user": {"username": "alice"}}]}
+        self.assertEqual(self.cell(approvals), (ACT, "✅ mergeable, approved"))
 
-    def test_an_instance_without_approval_rules_needs_nobody_to_approve(self):
-        responses = open_mr("mergeable")
-        responses[f"{MR}/approvals"] = {"approved": False, "approved_by": []}
-        entry = FakeGitLab(responses).open_merge_requests(NoTasks())[KEY]
-        self.assertEqual((entry["fully_approved"], entry["approval_required"]), (True, False))
+    def test_an_mr_in_a_project_requiring_no_approval_reads_mergeable_alone(self):
+        approvals = {"approved": True, "approvals_required": 0, "approved_by": []}
+        self.assertEqual(self.cell(approvals), (ACT, "✅ mergeable"))
+
+    def test_an_approval_given_where_none_is_required_is_not_named_either(self):
+        approvals = {"approved": True, "approvals_required": 0, "approved_by": [{"user": {"username": "alice"}}]}
+        self.assertEqual(self.cell(approvals, "ci_still_running"), (RUNNING, "⏳ CI running"))
+
+    def test_an_mr_gitlab_calls_unapproved_stays_unapproved_whatever_the_count_says(self):
+        approvals = {"approved": False, "approvals_required": 0, "approved_by": []}
+        self.assertEqual(self.cell(approvals, "ci_still_running"), (RUNNING, "⏳ CI running, unapproved"))
+
+    def test_an_instance_that_does_not_count_required_approvals_keeps_naming_the_approval(self):
+        approvals = {"approved": False, "approved_by": []}
+        self.assertEqual(self.cell(approvals), (PEOPLE, "👀 mergeable, unapproved"))
 
     def test_a_merge_status_gitlab_adds_later_passes_through_raw(self):
         entry = FakeGitLab(open_mr("some_status_from_the_future")).open_merge_requests(NoTasks())[KEY]

@@ -68,8 +68,8 @@ def all_status_cells():
     yield unreachable_row(HOST).status
     for status in (*REVIEW_SIGNAL, model.MERGEABLE):
         for approved in (False, True):
-            yield fmt_status(status, approved, False)[1]
-        yield fmt_status(status, True, False, approval_required=False)[1]
+            for approval_required in (True, False):
+                yield fmt_status(status, approved, False, approval_required=approval_required)[1]
     for pipeline_status in PIPELINE_STATES:
         job_lists = [[]] + [[{"name": "deploy_production", "status": s, "id": 1}] for s in JOB_STATES]
         for jobs in job_lists:

@@ -200,12 +200,16 @@ class ReviewStates(unittest.TestCase):
             with self.subTest(permission):
                 self.assertEqual(state_of(pr), (model.AWAITING_REVIEW, "👀 awaiting review"))
 
-    def test_a_repository_requiring_no_review_approves_nothing_for_who_cannot_merge(self):
+    def test_a_repository_requiring_no_review_names_no_approval_to_who_cannot_merge(self):
         pr = pull_request(decision=None, merge_state="BLOCKED", checks="PENDING")
         pr["repository"]["viewerPermission"] = "READ"
-        (entry,) = FakeGitHub(authored=[pr]).open_merge_requests(NoTasks()).values()
-        self.assertEqual((entry["fully_approved"], entry["approval_required"]), (False, False))
         self.assertEqual(state_of(pr)[1], "⏳ CI running")
+
+    def test_without_a_review_to_wait_for_your_own_threads_are_yours_only_if_you_can_merge(self):
+        pr = pull_request(decision=None, threads=[False])
+        self.assertEqual(state_of(pr, [thread(ME)])[1], "🧵 resolve own threads")
+        pr["repository"]["viewerPermission"] = "READ"
+        self.assertEqual(state_of(pr, [thread(ME)])[1], "👀 awaiting review")
 
     def test_unresolved_threads_do_not_hide_a_pull_request_github_would_merge(self):
         pr = pull_request(decision="APPROVED", merge_state="CLEAN", threads=[False])

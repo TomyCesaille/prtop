@@ -12,9 +12,11 @@ prtop's user-facing changes, newest first. The format follows
 
 ### Fixed
 
-- A merge request in a project that requires no approval, or a pull request in
-  a repository that requires no review, no longer reads as approved: it reads
-  `✅ mergeable`, and its other states name no approval.
+- A merge request in a GitLab project that requires no approval, or a pull
+  request in a repository that requires no review, names no approval: it reads
+  `✅ mergeable` where it read `✅ mergeable, approved` though nobody approved,
+  and `⏳ CI running` where it read `⏳ CI running, unapproved` for who cannot
+  merge it.
 
 ## [0.3.0] - 2026-11-30
 

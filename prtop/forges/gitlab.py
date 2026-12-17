@@ -144,13 +144,15 @@ class GitLab:
 
         task = tasks.resolve(full.get("source_branch"), lambda: self._closing_issues(base))
         approvers = [(a.get("user") or {}).get("username") for a in approvals.get("approved_by") or []]
-        approval_required = bool(approvals.get("approvals_required"))
+        # GitLab counts an MR approved once its rules ask for no more approvals,
+        # so with none required it reads approved with nobody having approved.
+        approval_required = not (approvals.get("approvals_required") == 0 and approvals.get("approved"))
         return mr_key(project_path, iid), {
             "title": full.get("title", ""),
             "task": task.label if task else "",
             "task_url": task.url if task else None,
             "status": status,
-            "fully_approved": bool(approvals.get("approved")) or not approval_required,
+            "fully_approved": bool(approvals.get("approved")),
             "approval_required": approval_required,
             "has_conflicts": bool(full.get("has_conflicts")),
             "threads_await_user": threads_await_user,
