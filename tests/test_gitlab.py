@@ -161,6 +161,18 @@ class OpenMergeRequests(unittest.TestCase):
         approvals = {"approved": False, "approved_by": []}
         self.assertEqual(self.cell(approvals), (PEOPLE, "👀 mergeable, unapproved"))
 
+    def test_auto_merge_waiting_on_a_failed_pipeline_gitlab_calls_mergeable_is_on_you(self):
+        responses = open_mr("mergeable", merge_when_pipeline_succeeds=True, head_pipeline={"status": "failed"})
+        responses[f"{MR}/approvals"] = {"approved": True, "approvals_required": 1, "approved_by": []}
+        entry = FakeGitLab(responses).open_merge_requests(NoTasks())[KEY]
+        self.assertEqual((entry["status"], entry["auto_merge"]), (model.CI_FAILED, True))
+
+    def test_auto_merge_on_a_mergeable_mr_whose_pipeline_passed_leaves_it_mergeable(self):
+        for pipeline in (None, {"status": "success"}, {"status": "skipped"}):
+            with self.subTest(pipeline):
+                responses = open_mr("mergeable", merge_when_pipeline_succeeds=True, head_pipeline=pipeline)
+                self.assertEqual(FakeGitLab(responses).open_merge_requests(NoTasks())[KEY]["status"], model.MERGEABLE)
+
     def test_an_mr_set_to_merge_when_its_checks_pass_is_on_auto_merge(self):
         entry = FakeGitLab(open_mr(merge_when_pipeline_succeeds=True)).open_merge_requests(NoTasks())[KEY]
         self.assertTrue(entry["auto_merge"])

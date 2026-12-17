@@ -187,6 +187,19 @@ class ReviewStates(unittest.TestCase):
         pr = pull_request(decision="APPROVED", merge_state="CLEAN")
         self.assertEqual(state_of(pr), (model.MERGEABLE, "✅ mergeable, approved"))
 
+    def test_the_listing_asks_whether_each_pull_request_is_set_to_auto_merge(self):
+        self.assertIn("autoMergeRequest", PULL_REQUESTS)
+
+    def test_a_clean_pull_request_set_to_auto_merge_is_on_the_machine_whoever_reads_it(self):
+        for permission in ("WRITE", "READ"):
+            pr = pull_request(decision="APPROVED", merge_state="CLEAN", autoMergeRequest={"enabledAt": "x"})
+            pr["repository"]["viewerPermission"] = permission
+            with self.subTest(permission):
+                self.assertEqual(state_of(pr), (model.MERGEABLE, "✅ mergeable, approved, auto-merge"))
+        pr = pull_request(decision=None, merge_state="CLEAN", autoMergeRequest={"enabledAt": "x"})
+        pr["repository"]["viewerPermission"] = "READ"
+        self.assertEqual(state_of(pr), (model.MERGEABLE, "✅ mergeable, auto-merge"))
+
     def test_a_pull_request_set_to_auto_merge_says_so(self):
         pr = pull_request(decision="APPROVED", checks="PENDING", autoMergeRequest={"enabledAt": "2026-12-17T10:00:00Z"})
         self.assertEqual(state_of(pr), (model.CI_RUNNING, "⏳ CI running, approved, auto-merge"))

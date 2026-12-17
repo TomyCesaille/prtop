@@ -135,6 +135,10 @@ def can_merge(pr: dict) -> bool:
     return (pr.get("repository") or {}).get("viewerPermission") in MERGERS
 
 
+def auto_merges(pr: dict) -> bool:
+    return pr.get("autoMergeRequest") is not None
+
+
 def review_state(pr: dict, threads: Callable[[], list[dict]], login: str) -> tuple[str, bool]:
     """GitHub's view of an open pull request as a review state of `prtop.model`,
     with whether its unresolved threads wait on you.
@@ -156,8 +160,9 @@ def review_state(pr: dict, threads: Callable[[], list[dict]], login: str) -> tup
         return model.CHANGES_REQUESTED, True
     if merge_state in MERGE_STATE:
         state = MERGE_STATE[merge_state]
-        # In a repository you cannot merge in, the merge is its maintainers' move.
-        if state == model.MERGEABLE and not can_merge(pr):
+        # In a repository you cannot merge in, the merge is its maintainers'
+        # move, unless one of them set it to auto-merge.
+        if state == model.MERGEABLE and not can_merge(pr) and not auto_merges(pr):
             return model.AWAITING_REVIEW, True
         return state, True
     if merge_state != "BLOCKED":
@@ -325,14 +330,15 @@ class GitHub:
             "task_url": task.url if task else None,
             "status": status,
             # A repository that requires no review leaves `reviewDecision` empty:
-            # for whoever can merge, nothing stands between the pull request and
-            # its merge, as with a GitLab project without approval rules.
+            # for whoever can merge, or once it is set to auto-merge, nothing
+            # stands between the pull request and its merge, as with a GitLab
+            # project without approval rules.
             "fully_approved": pr.get("reviewDecision") == "APPROVED"
-            or (pr.get("reviewDecision") is None and can_merge(pr)),
+            or (pr.get("reviewDecision") is None and (can_merge(pr) or auto_merges(pr))),
             "approval_required": pr.get("reviewDecision") is not None,
             "has_conflicts": pr.get("mergeable") == "CONFLICTING",
             "threads_await_user": threads_await_user,
-            "auto_merge": pr.get("autoMergeRequest") is not None,
+            "auto_merge": auto_merges(pr),
             "repo": repo,
             "number": number,
             "web_url": pr.get("url"),

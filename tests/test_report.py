@@ -243,8 +243,8 @@ class AccessibilityContract(unittest.TestCase):
 
     def test_every_mark_a_state_can_produce_has_a_sort_rank(self):
         # An unranked mark falls to the sort fallback and lands below `.`.
-        produced = {status_signal(s, a)[0] for s in REVIEW_SIGNAL for a in (True, False)}
-        produced |= {status_signal(model.MERGEABLE, a)[0] for a in (True, False)}
+        produced = {status_signal(s, a, m)[0] for s in REVIEW_SIGNAL for a in (True, False) for m in (True, False)}
+        produced |= {status_signal(model.MERGEABLE, a, m)[0] for a in (True, False) for m in (True, False)}
         produced.add(status_signal("a_status_the_forge_adds_later", False)[0])
         produced |= {mark for mark, _ in DEPLOY_SIGNAL.values()}
         self.assertLessEqual(produced, set(MARK_ORDER))

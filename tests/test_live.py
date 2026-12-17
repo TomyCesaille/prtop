@@ -252,6 +252,13 @@ class Fitting(unittest.TestCase):
         self.assertEqual({display_width(line) for line in lines}, {50})
         self.assertTrue(all(line.endswith("…") for line in lines))
 
+    def test_a_narrow_window_gets_the_status_room_no_row_uses_before_any_line_is_cut(self):
+        table = report(row(1, title="x" * 80, task="y" * 80))
+        floored = fit(table, 200)
+        lines = fit(table, display_width(floored[0]) - 5)
+        self.assertEqual({display_width(line) for line in lines}, {display_width(floored[0]) - 5})
+        self.assertFalse(any(line.endswith("…") for line in lines))
+
     def test_a_table_that_fits_is_left_whole(self):
         table = report(row(1))
         self.assertEqual(fit(table, 300), table.text.splitlines())

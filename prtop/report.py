@@ -253,10 +253,10 @@ TASK_MAX = 58
 TITLE_MAX_ALONE = TITLE_MAX + len(" | ") + TASK_MAX
 
 # The widest Status cell the vocabulary can produce
-# (`🔍 merge check running, unapproved, auto-merge`). Flooring the column there holds the
-# table at one width as MRs move between states, instead of reflowing the whole
-# thing on every check. A cell carrying text no vocabulary bounds — an unmapped
-# status, a `check failed:` message — still widens the column.
+# (`🔍 merge check running, unapproved, auto-merge`). Flooring the column there
+# holds the table at one width as MRs move between states, instead of reflowing
+# the whole thing on every check. A cell carrying text no vocabulary bounds — an
+# unmapped status, a `check failed:` message — still widens the column.
 STATUS_WIDTH = 46
 
 HEADERS = ("", "PR title", "Task", "PR", "Status")
@@ -299,22 +299,24 @@ def render_report(
     *,
     title_max: int | None = None,
     task_max: int = TASK_MAX,
+    status_floor: bool = True,
 ) -> str:
     """`title_max` and `task_max` cap the two free-text columns, which the other
-    columns' fixed widths leave as the only ones to narrow."""
+    columns' fixed widths leave as the only ones to narrow. Without
+    `status_floor`, the Status column is as wide as its widest cell."""
     if not show_task:
         title_max = title_max or TITLE_MAX_ALONE
         cells = [
             None if r is None else (r.mark, truncate(r.title, title_max), r.pr, r.status)
             for r in rows
         ]
-        return render_table(HEADERS_WITHOUT_TASK, cells, MIN_WIDTHS_WITHOUT_TASK)
+        return render_table(HEADERS_WITHOUT_TASK, cells, MIN_WIDTHS_WITHOUT_TASK if status_floor else ())
     title_max = title_max or TITLE_MAX
     cells = [
         None if r is None else (r.mark, truncate(r.title, title_max), _task_cell(r, task_max), r.pr, r.status)
         for r in rows
     ]
-    return render_table(HEADERS, cells, MIN_WIDTHS)
+    return render_table(HEADERS, cells, MIN_WIDTHS if status_floor else ())
 
 
 NOTHING_OPEN = "No open merge requests or pending deploys."
