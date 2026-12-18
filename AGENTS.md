@@ -35,7 +35,9 @@ tools, one per forge.
   `labs/web!7`.
 - **Output that is not a terminal is one table and nothing else.** Agents parse it.
   The live view's status line, key bar and highlighting never reach it, and errors
-  go to stderr.
+  go to stderr. `--json` swaps the table for the same rows as one line of JSON
+  (`Report.json`), in a terminal too; its fields are a contract other programs
+  read, so a field changes meaning only with a changelog entry.
 - **A forge that does not answer degrades the report, never fails it.** One
   `! 🔌 instance unreachable` row stands in for that forge's open merge requests,
   beside the other forge's rows, marked `!` because a green tab would claim

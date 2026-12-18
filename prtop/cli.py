@@ -181,9 +181,15 @@ def tab_color_hook(config: Config) -> Callable[[Report], None] | None:
 # ---------- Entry point ----------
 
 def batch(
-    fetch: Callable[[], Report], delay: int, iterations: int, *, sleep: Callable[[float], None] = time.sleep
+    fetch: Callable[[], Report],
+    delay: int,
+    iterations: int,
+    *,
+    as_json: bool = False,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> int:
-    """The table, `iterations` times over, for output that is not a terminal."""
+    """The table, `iterations` times over, for output that is not a terminal.
+    `as_json` prints each report as one line of JSON instead."""
     for i in range(iterations):
         if i:
             sleep(delay)
@@ -192,8 +198,11 @@ def batch(
         except ForgeError as e:
             print(f"prtop: {e}", file=sys.stderr)
             return 1
-        print()
-        print(report.text, flush=True)
+        if as_json:
+            print(report.json, flush=True)
+        else:
+            print()
+            print(report.text, flush=True)
     return 0
 
 
@@ -306,6 +315,10 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         "--demo", action="store_true",
         help="show made-up merge requests, without reading any forge",
     )
+    parser.add_argument(
+        "--json", action="store_true",
+        help="print each fetch as one line of JSON instead of a table, in a terminal too",
+    )
     commands = parser.add_subparsers(dest="command")
     watch_parser = commands.add_parser(
         "watch",
@@ -326,6 +339,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         parser.error("watch stops at the first change; -n does not apply to it")
     if args.command == "watch" and args.demo:
         parser.error("watch needs a forge to read; --demo has none")
+    if args.command == "watch" and args.json:
+        parser.error("watch prints the table it woke on; --json does not apply to it")
     if args.delay is None:
         args.delay = DEFAULT_WATCH_DELAY if args.command == "watch" else live.DEFAULT_DELAY
     return args
@@ -353,6 +368,6 @@ def main(argv: list[str] | None = None) -> int:
 
         title, on_report = " + ".join(forge.host for forge in forges), tab_color_hook(config)
 
-    if sys.stdin.isatty() and sys.stdout.isatty():
+    if sys.stdin.isatty() and sys.stdout.isatty() and not args.json:
         return show_live(fetch, title, args.delay, args.max_iterations, on_report)
-    return batch(fetch, args.delay, args.max_iterations or 1)
+    return batch(fetch, args.delay, args.max_iterations or 1, as_json=args.json)
