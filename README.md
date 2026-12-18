@@ -9,7 +9,7 @@ production, live in your terminal. Built to wake Claude Code.
 [![license](https://img.shields.io/github/license/TomyCesaille/prtop)](https://github.com/TomyCesaille/prtop/blob/main/LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/TomyCesaille/prtop/ci.yml?branch=main)](https://github.com/TomyCesaille/prtop/actions/workflows/ci.yml)
 
-![prtop in a terminal: a countdown to the next fetch, then the merge requests that changed, highlighted](docs/public/prtop.gif)
+![prtop in a terminal: a countdown to the next fetch, then the merge requests that changed, highlighted, one of them moving under the merge request it is stacked on](docs/public/prtop.gif)
 
 [Website](https://tomycesaille.github.io/prtop/) | [Claude Code setup](examples/claude-code)
 
@@ -101,7 +101,7 @@ instead of calling GitLab or GitHub again.
 
 ## How to read prtop
 
-![prtop's live view, annotated. 1, the mark says whose move it is: ! on you (mergeable, rebase, conflicts, own threads, failed pipeline, prod trigger), ? to look at (changes requested, open threads, unknown status), ~ someone else (awaiting review, draft, blocked), . running (CI, merge check, auto-merge, merge train, deploying). 2, links open the merge request, its task and the prod trigger. 3, highlighted rows changed at the last fetch. 4, open merge requests, sorted by mark. 5, merged ones, until production runs them.](docs/public/how-to-read-prtop.png)
+![prtop's live view, annotated. 1, the mark says whose move it is: ! on you (mergeable, rebase, conflicts, own threads, failed pipeline, prod trigger), ? to look at (changes requested, open threads, unknown status), ~ someone else (awaiting review, draft, blocked), . running (CI, merge check, auto-merge, merge train, deploying). 2, links open the merge request, its task and the prod trigger. 3, highlighted rows changed at the last fetch. 4, open merge requests, sorted by mark. 5, a stacked merge request sits under the one it builds on. 6, merged ones, until production runs them.](docs/public/how-to-read-prtop.png)
 
 A stacked merge request, one that merges into another's branch in the same
 repository, sits right under that merge request with a `└` before its title, when

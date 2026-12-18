@@ -93,6 +93,7 @@ NOTES = [
     ("Links", "the MR, its task, the prod trigger"),
     ("Highlighted", "changed at the last fetch"),
     ("Open", "sorted by mark"),
+    ("Stacked", "under the MR it builds on"),
     ("Merged", "until production runs them"),
 ]
 MARKS = [
@@ -158,6 +159,7 @@ def page() -> str:
     merged = [i for i in rows if texts[i].split("|")[-2].strip().startswith(DEPLOY_PREFIXES)]
     opened = [i for i in rows if i not in merged]
     first_highlighted = next(i for i, line in enumerate(lines) if line.startswith(REVERSE))
+    first_stacked = next(i for i in rows if texts[i][columns["PR title"]:].startswith("└ "))
     width = display_width(texts[header])
 
     # Numbered in reading order, top to bottom.
@@ -166,7 +168,8 @@ def page() -> str:
         badge(2, header, columns["PR"] + 4),
         badge(3, first_highlighted, width + 1.4),
         bracket(min(opened), max(opened), 4),
-        bracket(min(merged), max(merged), 5),
+        badge(5, first_stacked, width + 1.4),
+        bracket(min(merged), max(merged), 6),
     ])
     output = "".join(
         f'<div class="ln{" hl" if line.startswith(REVERSE) else ""}">{line_html(line)}</div>' for line in lines
