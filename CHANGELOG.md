@@ -6,6 +6,14 @@ prtop's user-facing changes, newest first. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `prtop --json` prints the report as one line of JSON instead of a table, in a
+  terminal too, for a program to read without parsing the table: each row's mark,
+  title, PR and its link, the Status cell's glyph and label, the production
+  trigger's link, the task and its link, and whether it is merged and on its way
+  to production.
+
 ## [0.4.0] - 2026-12-17
 
 ### Added

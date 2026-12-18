@@ -431,6 +431,13 @@ class Batch(unittest.TestCase):
         _, out = self.printed(3)
         self.assertEqual((out.count(NOTHING_OPEN), self.sleeps), (3, [30, 30]))
 
+    def test_json_prints_one_line_per_fetch(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            batch(self.fetch, 30, 2, as_json=True, sleep=self.sleeps.append)
+        lines = out.getvalue().splitlines()
+        self.assertEqual([json.loads(line)["rows"] for line in lines], [[], []])
+
     def test_a_forge_that_does_not_answer_ends_it_with_an_error(self):
         def down():
             raise ForgeError("connection refused")
@@ -461,6 +468,10 @@ class Arguments(unittest.TestCase):
     def test_the_demo_has_nothing_to_watch(self):
         with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             parse_args(["--demo", "watch"])
+
+    def test_watch_has_no_json_form(self):
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            parse_args(["--json", "watch"])
 
 
 class Terminal(io.StringIO):
@@ -514,6 +525,16 @@ class Main(unittest.TestCase):
         fetch, title, delay, max_iterations, on_report = live_view.call_args.args
         self.assertEqual((title, delay, max_iterations, on_report), (f"{HOST} + github.com", 10, None, None))
         self.assertIn("feat: on github", fetch().text)
+
+
+    def test_json_in_a_terminal_prints_the_json_rather_than_the_live_view(self):
+        out = Terminal()
+        with mock.patch("prtop.cli.show_live") as live_view, \
+                mock.patch("sys.stdin", Terminal()), redirect_stdout(out):
+            self.assertEqual(main(["--json"]), 0)
+        live_view.assert_not_called()
+        titles = [row["title"] for row in json.loads(out.getvalue())["rows"]]
+        self.assertEqual(sorted(titles), ["feat: on github", "feat: on gitlab"])
 
 
 class ModuleEntry(unittest.TestCase):

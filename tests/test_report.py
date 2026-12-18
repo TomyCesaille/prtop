@@ -1,5 +1,6 @@
 """Severity marks, status cells and table rendering — the accessibility contract."""
 
+import json
 import unicodedata
 import unittest
 from pathlib import Path
@@ -20,9 +21,11 @@ from prtop.report import (
     STATUS_WIDTH,
     TITLE_MAX,
     TITLE_MAX_ALONE,
+    Report,
     Row,
     by_severity,
     clip,
+    deploy_row,
     deploy_signal,
     display_width,
     fmt_status,
@@ -451,6 +454,51 @@ class TableRendering(unittest.TestCase):
         line = render_report([row(ACT, title="x" * 80)]).splitlines()[-1]
         self.assertIn("x" * (TITLE_MAX - 1) + "…", line)
         self.assertNotIn("x" * TITLE_MAX, line)
+
+
+class JsonReport(unittest.TestCase):
+    def rows(self, *rows):
+        return json.loads(Report(list(rows), True, False).json)["rows"]
+
+    def test_an_open_mr_reads_as_plain_text_with_its_link_apart(self):
+        entry = {**mr(model.MERGEABLE, approved=True, title="feat: équipe", task="PROJ-1 SSO"),
+                 "task_url": "https://jira.example.com/browse/PROJ-1",
+                 "web_url": f"https://{HOST}/acme/web/-/merge_requests/7"}
+        self.assertEqual(self.rows(open_row("web!7", entry)), [{
+            "mark": ACT,
+            "title": "feat: équipe",
+            "pr": "web!7",
+            "url": f"https://{HOST}/acme/web/-/merge_requests/7",
+            "glyph": "✅",
+            "status": "mergeable, approved",
+            "status_url": None,
+            "task": "PROJ-1 SSO",
+            "task_url": "https://jira.example.com/browse/PROJ-1",
+            "merged": False,
+        }])
+
+    def test_a_merged_mr_awaiting_its_trigger_links_to_where_it_is_triggered(self):
+        trigger = DeployState(model.AWAITING_TRIGGER, url=f"https://{HOST}/acme/web/-/pipelines/9")
+        [merged] = self.rows(deploy_row("web!7", mr(task=""), trigger))
+        self.assertEqual(
+            (merged["merged"], merged["glyph"], merged["status"], merged["status_url"], merged["task"]),
+            (True, "🚀", "awaiting prod trigger", f"https://{HOST}/acme/web/-/pipelines/9", None),
+        )
+
+    def test_an_unreachable_instance_has_no_pr_and_links_to_the_instance(self):
+        [down] = self.rows(unreachable_row(HOST))
+        self.assertEqual((down["mark"], down["pr"], down["url"], down["status"]),
+                         (ACT, None, f"https://{HOST}", "instance unreachable"))
+
+    def test_the_rules_between_blocks_are_left_out(self):
+        self.assertEqual(len(self.rows(row(ACT), None, row(PEOPLE))), 2)
+
+    def test_it_says_whether_an_mr_is_on_you_and_whether_tasks_show(self):
+        report = json.loads(Report([], False, True).json)
+        self.assertEqual(report, {"action_needed": True, "show_task": False, "rows": []})
+
+    def test_it_is_one_line(self):
+        self.assertNotIn("\n", Report([row(ACT), None, row(PEOPLE)], True, True).json)
 
 
 if __name__ == "__main__":

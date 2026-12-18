@@ -82,10 +82,17 @@ selecting text takes Option in iTerm2, Shift in most other terminals.
 | `-d SECONDS` | seconds between fetches (default 30) |
 | `-n N` | stop after N fetches and leave the last table in the terminal; `prtop -n 1` prints one table |
 | `--demo` | show made-up merge requests, without reading any forge |
+| `--json` | print each fetch as one line of JSON instead of a table, in a terminal too |
 
 When its output is not a terminal (a pipe, a file, a script, an AI agent), prtop
 prints the table once and exits. Errors go to stderr, so the output stays one
 table.
+
+For a program that would rather not parse the table, `prtop --json` prints the
+same rows as one line of JSON and exits: each row's `mark`, `title`, `pr` and
+its `url`, the Status cell's `glyph` and `status` label, the `status_url` of a
+production trigger, the `task` and its `task_url`, and whether it is `merged` and
+on its way to production. `-n` and `-d` repeat it, one line per fetch.
 
 Several prtops running at once share their fetches: one about to fetch less than
 10 seconds after another fetched, with the same settings, shows that fetch

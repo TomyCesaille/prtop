@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import unicodedata
 from collections.abc import Sequence
@@ -190,6 +191,8 @@ class Row(NamedTuple):
     pr: str
     status: str
     task_url: str | None = None
+    # Merged, and followed until production runs it.
+    merged: bool = False
 
 
 def open_row(mr_id: str, entry: dict) -> Row:
@@ -205,7 +208,9 @@ def open_row(mr_id: str, entry: dict) -> Row:
 def deploy_row(mr_id: str, entry: dict, state: DeployState) -> Row:
     mark, status = deploy_signal(state)
     task = entry.get("task") or "—"
-    return Row(mark, entry.get("title", ""), task, linked_mr_id(entry, mr_id), status, entry.get("task_url"))
+    return Row(
+        mark, entry.get("title", ""), task, linked_mr_id(entry, mr_id), status, entry.get("task_url"), merged=True
+    )
 
 
 def unreachable_row(host: str) -> Row:
@@ -325,6 +330,37 @@ def render_report(
     return render_table(HEADERS, cells, MIN_WIDTHS if status_floor else ())
 
 
+# ---------- JSON ----------
+
+_LINK_RE = re.compile("\033\\]8;;([^\a]+)\a")
+_EMPTY = "—"
+
+
+def link_url(cell: str) -> str | None:
+    """Where the hyperlink in `cell` points, if it carries one."""
+    match = _LINK_RE.search(cell)
+    return match.group(1) if match else None
+
+
+def json_row(row: Row) -> dict:
+    """A row as a program reads it: plain text, with each link in a field of its
+    own. The Status cell splits into its glyph and its label."""
+    glyph, _, label = plain(row.status).partition(" ")
+    pr = plain(row.pr).strip("`")
+    return {
+        "mark": row.mark,
+        "title": row.title,
+        "pr": None if pr == _EMPTY else pr,
+        "url": link_url(row.pr),
+        "glyph": glyph,
+        "status": label,
+        "status_url": link_url(row.status),
+        "task": None if row.task == _EMPTY else row.task,
+        "task_url": row.task_url,
+        "merged": row.merged,
+    }
+
+
 NOTHING_OPEN = "No open merge requests or pending deploys."
 
 
@@ -337,3 +373,16 @@ class Report(NamedTuple):
     @property
     def text(self) -> str:
         return render_report(self.rows, self.show_task) if self.rows else NOTHING_OPEN
+
+    @property
+    def json(self) -> str:
+        """The report on one line of JSON: the table's rows in its order, without
+        the rules between blocks."""
+        return json.dumps(
+            {
+                "action_needed": self.action_needed,
+                "show_task": self.show_task,
+                "rows": [json_row(row) for row in self.rows if row is not None],
+            },
+            ensure_ascii=False,
+        )
