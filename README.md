@@ -11,7 +11,7 @@ production, live in your terminal. Built to wake Claude Code.
 
 ![prtop in a terminal: a countdown to the next fetch, then the merge requests that changed, highlighted, one of them moving under the merge request it is stacked on](docs/public/prtop.gif)
 
-[Website](https://tomycesaille.github.io/prtop/) | [Claude Code setup](examples/claude-code)
+[Website](https://tomycesaille.github.io/prtop/) | [Claude Code setup](examples/claude-code) | [PrtopBar, prtop in the macOS menu bar](https://github.com/TomyCesaille/prtop-bar)
 
 ## Install with Claude Code, for Claude Code
 
@@ -94,6 +94,8 @@ its `url`, the Status cell's `glyph` and `status` label, the `status_url` of a
 production trigger, the `task` and its `task_url`, whether it is `merged` and on
 its way to production, and the `source_branch` and `target_branch` of an open
 merge request. `-n` and `-d` repeat it, one line per fetch.
+[PrtopBar](https://github.com/TomyCesaille/prtop-bar) reads it to keep prtop in
+the macOS menu bar.
 
 Several prtops running at once share their fetches: one about to fetch less than
 10 seconds after another fetched, with the same settings, shows that fetch
