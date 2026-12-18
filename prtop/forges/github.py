@@ -53,7 +53,7 @@ PULL_REQUESTS = """
 query($ids: [ID!]!) {
   nodes(ids: $ids) {
     ... on PullRequest {
-      number title url isDraft isInMergeQueue headRefName
+      number title url isDraft isInMergeQueue headRefName baseRefName
       repository { nameWithOwner viewerPermission }
       reviewDecision mergeable mergeStateStatus autoMergeRequest { enabledAt }
       commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
@@ -343,6 +343,8 @@ class GitHub:
             "auto_merge": auto_merges(pr),
             # GitHub does not say whether a queue position counts from 0 or 1.
             "merge_train_position": None,
+            "source_branch": pr.get("headRefName"),
+            "target_branch": pr.get("baseRefName"),
             "repo": repo,
             "number": number,
             "web_url": pr.get("url"),

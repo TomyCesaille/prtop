@@ -179,7 +179,8 @@ FETCHED_AT = datetime(2026, 10, 27, 14, 0, tzinfo=UTC)
 REPORT = Report(
     [
         Row("!", "feat: équipe", "PROJ-1 the task", hyperlink("`web!1`", "https://example.com/1"),
-            "✅ mergeable, approved", "https://example.com/PROJ-1"),
+            "✅ mergeable, approved", "https://example.com/PROJ-1",
+            source_branch="PROJ-1-ui", target_branch="PROJ-1-api"),
         None,
         Row("~", "feat: other", "—", "`web!2`", "👀 awaiting review"),
     ],

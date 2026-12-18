@@ -30,7 +30,9 @@ class Forge(Protocol):
         `approval_required` (false where the forge asks for no approval),
         `has_conflicts`, `threads_await_user`, `auto_merge` (the forge merges it
         once nothing blocks it), `merge_train_position` (where it sits on a merge
-        train, from 1, when the forge tells) and `web_url`, plus whatever the
+        train, from 1, when the forge tells), `source_branch` and `target_branch`
+        (what it merges from and into; another MR's source branch as its target
+        means it is stacked on that MR) and `web_url`, plus whatever the
         forge needs to recognise the MR again in `merged_deployment`. Raises
         `ForgeError` when the forge does not answer.
         """

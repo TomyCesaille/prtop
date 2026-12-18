@@ -393,6 +393,12 @@ class OpenPullRequests(unittest.TestCase):
         entry = FakeGitHub(authored=[pr], issues={7: issues}).open_merge_requests(IssueTasks())[KEY]
         self.assertEqual(entry["task"], "#0 Issue 0 (+10)")
 
+    def test_a_pull_request_says_which_branch_it_merges_into(self):
+        tasks = task_source(Config(state_dir=Path("u"), task_source="jira"))
+        pull = pull_request(headRefName="PROJ-9-ui", baseRefName="PROJ-9-api")
+        entry = FakeGitHub(authored=[pull]).open_merge_requests(tasks)[KEY]
+        self.assertEqual((entry["source_branch"], entry["target_branch"]), ("PROJ-9-ui", "PROJ-9-api"))
+
     def test_a_branch_convention_reads_the_head_branch(self):
         tasks = task_source(Config(state_dir=Path("u"), task_source="jira"))
         entry = FakeGitHub(authored=[pull_request(headRefName="PROJ-9-login")]).open_merge_requests(tasks)[KEY]

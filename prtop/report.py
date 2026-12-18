@@ -193,6 +193,11 @@ class Row(NamedTuple):
     task_url: str | None = None
     # Merged, and followed until production runs it.
     merged: bool = False
+    # What an open MR merges from and into.
+    source_branch: str | None = None
+    target_branch: str | None = None
+    # How many MRs of its block it is stacked on, one above the other.
+    depth: int = 0
 
 
 def open_row(mr_id: str, entry: dict) -> Row:
@@ -202,7 +207,10 @@ def open_row(mr_id: str, entry: dict) -> Row:
         entry["merge_train_position"],
     )
     task = entry.get("task") or "—"
-    return Row(mark, entry["title"], task, linked_mr_id(entry, mr_id), status, entry.get("task_url"))
+    return Row(
+        mark, entry["title"], task, linked_mr_id(entry, mr_id), status, entry.get("task_url"),
+        source_branch=entry.get("source_branch"), target_branch=entry.get("target_branch"),
+    )
 
 
 def deploy_row(mr_id: str, entry: dict, state: DeployState) -> Row:
@@ -247,13 +255,63 @@ def split_by_mark(rows: list[Row]) -> list[Row | None]:
     return out
 
 
+def _branch_key(row: Row, branch: str | None) -> tuple[str, str] | None:
+    repo = plain(row.pr).strip("`").rpartition("!")[0]
+    return (repo, branch) if repo and branch else None
+
+
+def stack(block: list[Row]) -> list[Row]:
+    """`block` with each stacked MR, one merging into another's source branch in
+    the same repository, right under that MR and one level deeper. The rest keep
+    their order."""
+    sources: dict[tuple[str, str], int] = {}
+    for i, row in enumerate(block):
+        key = _branch_key(row, row.source_branch)
+        if key:
+            sources.setdefault(key, i)
+    children: dict[int, list[int]] = {}
+    roots = []
+    for i, row in enumerate(block):
+        key = _branch_key(row, row.target_branch)
+        parent = sources.get(key) if key else None
+        if parent is None:
+            roots.append(i)
+        else:
+            children.setdefault(parent, []).append(i)
+    out: list[Row] = []
+    placed: set[int] = set()
+
+    def place(i: int, depth: int) -> None:
+        if i not in placed:
+            placed.add(i)
+            out.append(block[i]._replace(depth=depth))
+            for child in children.get(i, []):
+                place(child, depth + 1)
+
+    # MRs stacked on one another in a loop have no root: the first stands in for it.
+    for i in [*roots, *range(len(block))]:
+        place(i, 0)
+    return out
+
+
 def assemble_rows(open_rows: list[Row], deploy_rows: list[Row]) -> list[Row | None]:
     """Open MRs on top, merged-but-not-yet-deployed below, with a rule between the
-    two groups and another between each severity block inside them."""
+    two groups and another between each severity block inside them. Inside a
+    block, a stacked MR sits under the one it builds on."""
     rows = split_by_mark(open_rows)
     if open_rows and deploy_rows:
         rows.append(None)
-    return rows + split_by_mark(deploy_rows)
+    rows += split_by_mark(deploy_rows)
+    out: list[Row | None] = []
+    block: list[Row] = []
+    for row in [*rows, None]:
+        if row is not None:
+            block.append(row)
+            continue
+        out += stack(block)
+        block = []
+        out.append(None)
+    return out[:-1]
 
 
 # ---------- Table ----------
@@ -299,6 +357,11 @@ def render_table(
     return "\n".join([line(headers), sep, *(sep if r is None else line(r) for r in rows)])
 
 
+def title_cell(row: Row) -> str:
+    """The title, behind a `└` per level for a stacked MR."""
+    return "  " * (row.depth - 1) + "└ " + row.title if row.depth else row.title
+
+
 def _task_cell(row: Row, task_max: int) -> str:
     label = truncate(row.task, task_max)
     return hyperlink(label, row.task_url) if row.task_url else label
@@ -318,13 +381,13 @@ def render_report(
     if not show_task:
         title_max = title_max or TITLE_MAX_ALONE
         cells = [
-            None if r is None else (r.mark, truncate(r.title, title_max), r.pr, r.status)
+            None if r is None else (r.mark, truncate(title_cell(r), title_max), r.pr, r.status)
             for r in rows
         ]
         return render_table(HEADERS_WITHOUT_TASK, cells, MIN_WIDTHS_WITHOUT_TASK if status_floor else ())
     title_max = title_max or TITLE_MAX
     cells = [
-        None if r is None else (r.mark, truncate(r.title, title_max), _task_cell(r, task_max), r.pr, r.status)
+        None if r is None else (r.mark, truncate(title_cell(r), title_max), _task_cell(r, task_max), r.pr, r.status)
         for r in rows
     ]
     return render_table(HEADERS, cells, MIN_WIDTHS if status_floor else ())
@@ -358,6 +421,8 @@ def json_row(row: Row) -> dict:
         "task": None if row.task == _EMPTY else row.task,
         "task_url": row.task_url,
         "merged": row.merged,
+        "source_branch": row.source_branch,
+        "target_branch": row.target_branch,
     }
 
 

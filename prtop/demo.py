@@ -22,6 +22,8 @@ TRACKER = "https://jira.example.com/browse"
 
 def _mr(repo: str, iid: int, title: str, task_id: str = "", task: str = "", **fields) -> tuple[str, dict]:
     return f"{repo}!{iid}", {
+        "source_branch": f"{task_id or repo}-{iid}",
+        "target_branch": "main",
         "title": title,
         "task": f"{task_id} {task}" if task_id else "",
         "task_url": f"{TRACKER}/{task_id}" if task_id else None,
@@ -40,7 +42,8 @@ def _mr(repo: str, iid: int, title: str, task_id: str = "", task: str = "", **fi
 OPEN_MRS = dict([
     _mr("web", 1931, "feat: sign in with SSO from the login page", "PROJ-150", "Single sign-on",
         status=model.MERGEABLE, fully_approved=True),
-    _mr("api", 2549, "chore(deps): align grpcio-status with protobuf 5", has_conflicts=True),
+    _mr("api", 2549, "chore(deps): align grpcio-status with protobuf 5", has_conflicts=True,
+        target_branch="api-2547"),
     _mr("api", 2551, "feat: rate-limit the public search endpoint", "PROJ-147", "Search rate limiting",
         status=model.CHANGES_REQUESTED),
     _mr("web", 1922, "Draft: feat: dark mode toggle in the settings page", "PROJ-142", "Dark mode",
