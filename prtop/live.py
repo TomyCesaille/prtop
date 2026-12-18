@@ -30,6 +30,7 @@ from prtop.report import (
     display_width,
     plain,
     render_report,
+    title_cell,
 )
 
 DEFAULT_DELAY = 30
@@ -168,7 +169,7 @@ def fit(report: Report, columns: int) -> list[str]:
         if report.show_task and task_max > NARROWEST:
             task_max = max(NARROWEST, min(task_max, max(len(r.task) for r in body)) - excess)
         elif title_max > NARROWEST:
-            title_max = max(NARROWEST, min(title_max, max(len(r.title) for r in body)) - excess)
+            title_max = max(NARROWEST, min(title_max, max(len(title_cell(r)) for r in body)) - excess)
         elif status_floor:
             # Holding the table still between fetches matters less than its right border.
             status_floor = False

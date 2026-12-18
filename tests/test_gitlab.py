@@ -322,6 +322,11 @@ class OpenMergeRequests(unittest.TestCase):
             self.assertEqual(forge.api("user"), [])
         self.assertEqual(get_json.call_args.args[0], ["glab", "api", "--hostname", HOST, "user"])
 
+    def test_an_mr_says_which_branch_it_merges_into(self):
+        forge = FakeGitLab(open_mr(source_branch="PROJ-9-ui", target_branch="PROJ-9-api"))
+        entry = forge.open_merge_requests(NoTasks())[KEY]
+        self.assertEqual((entry["source_branch"], entry["target_branch"]), ("PROJ-9-ui", "PROJ-9-api"))
+
 
 class Tasks(unittest.TestCase):
     def test_an_mr_closing_an_issue_takes_it_as_its_task(self):

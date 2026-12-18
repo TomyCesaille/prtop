@@ -79,6 +79,8 @@ fidelity or fine glyph detail. Each state is told four ways, weakest last:
 1. **Mark**: one ASCII character, from heaviest to lightest shape: `!` on you now,
    `?` on you to look at, `~` on someone else, `.` on a machine.
 2. **Position**: rows sort by mark, and a rule separates each mark's block.
+   Inside a block, a stacked MR sits under the one it builds on, its title
+   behind a `└`; a stack never pulls a row out of its mark's block.
 3. **Label**: plain words that stand on their own (`conflicts, unapproved`).
 4. **Glyph**: garnish. One code point that every terminal draws two cells wide;
    never the only difference between two states; never two meanings across the
@@ -226,7 +228,8 @@ saves it.
   "show_task": true,
   "action_needed": false,
   // One `Row` per array, `null` for the rule between two blocks.
-  "rows": [["!", "<title>", "<task>", "<PR cell>", "<Status cell>", "<task url>"], null]
+  "rows": [["!", "<title>", "<task>", "<PR cell>", "<Status cell>", "<task url>", false,
+            "<source branch>", "<target branch>", 0], null]
 }
 ```
 

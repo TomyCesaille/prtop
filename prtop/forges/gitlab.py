@@ -173,6 +173,8 @@ class GitLab:
             "merge_train_position": position,
             "approvals": [u for u in approvers if u],
             "note_count": full.get("user_notes_count", 0),
+            "source_branch": full.get("source_branch"),
+            "target_branch": full.get("target_branch"),
             "project_path": project_path,
             "iid": iid,
             "web_url": full.get("web_url"),

@@ -11,8 +11,11 @@ prtop's user-facing changes, newest first. The format follows
 - `prtop --json` prints the report as one line of JSON instead of a table, in a
   terminal too, for a program to read without parsing the table: each row's mark,
   title, PR and its link, the Status cell's glyph and label, the production
-  trigger's link, the task and its link, and whether it is merged and on its way
-  to production.
+  trigger's link, the task and its link, whether it is merged and on its way to
+  production, and the source and target branches of an open merge request.
+- A stacked merge request, one that merges into another's branch, sits right
+  under that merge request with a `└` before its title, when both carry the same
+  mark.
 
 ## [0.4.0] - 2026-12-17
 

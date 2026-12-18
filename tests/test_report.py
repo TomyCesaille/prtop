@@ -23,6 +23,7 @@ from prtop.report import (
     TITLE_MAX_ALONE,
     Report,
     Row,
+    assemble_rows,
     by_severity,
     clip,
     deploy_row,
@@ -35,7 +36,9 @@ from prtop.report import (
     plain,
     render_report,
     split_by_mark,
+    stack,
     status_signal,
+    title_cell,
     unreachable_row,
 )
 
@@ -362,6 +365,45 @@ class Ordering(unittest.TestCase):
         self.assertEqual(rows[0].pr, "`p!2`")
 
 
+def branch_row(pr, source, target="main", mark=PEOPLE):
+    return Row(mark, f"feat: {pr}", "task", f"`{pr}`", "s", source_branch=source, target_branch=target)
+
+
+class Stacks(unittest.TestCase):
+    def prs(self, rows):
+        return [(plain(r.pr).strip("`"), r.depth) for r in rows]
+
+    def test_a_stacked_mr_sits_right_under_the_one_it_builds_on(self):
+        rows = stack([branch_row("web!1", "sso"), branch_row("web!2", "theme"), branch_row("web!3", "sso-ui", "sso")])
+        self.assertEqual(self.prs(rows), [("web!1", 0), ("web!3", 1), ("web!2", 0)])
+
+    def test_each_mr_of_a_stack_sits_one_level_deeper_than_the_one_below_it(self):
+        rows = stack([branch_row("web!3", "c", "b"), branch_row("web!2", "b", "a"), branch_row("web!1", "a")])
+        self.assertEqual(self.prs(rows), [("web!1", 0), ("web!2", 1), ("web!3", 2)])
+        self.assertEqual([title_cell(r) for r in rows], ["feat: web!1", "└ feat: web!2", "  └ feat: web!3"])
+
+    def test_a_branch_of_the_same_name_in_another_repository_is_no_stack(self):
+        rows = stack([branch_row("web!1", "sso"), branch_row("api!2", "sso-api", "sso")])
+        self.assertEqual(self.prs(rows), [("web!1", 0), ("api!2", 0)])
+
+    def test_mrs_stacked_on_one_another_in_a_loop_are_all_listed_under_the_first(self):
+        rows = stack([branch_row("web!1", "a", "b"), branch_row("web!2", "b", "a")])
+        self.assertEqual(self.prs(rows), [("web!1", 0), ("web!2", 1)])
+
+    def test_a_stacked_mr_in_another_severity_block_stays_in_its_own(self):
+        rows = assemble_rows([branch_row("web!2", "sso-ui", "sso", mark=ACT), branch_row("web!1", "sso")], [])
+        self.assertEqual([r and (plain(r.pr).strip("`"), r.depth) for r in rows], [("web!2", 0), None, ("web!1", 0)])
+
+    def test_the_table_draws_a_stacked_mr_under_the_one_it_builds_on(self):
+        rows = assemble_rows([branch_row("web!1", "sso"), branch_row("web!2", "sso-ui", "sso")], [])
+        lines = render_report(rows, show_task=False).splitlines()
+        self.assertIn("| ~ | └ feat: web!2", lines[3])
+
+    def test_merged_mrs_carry_no_branch_and_are_never_stacked(self):
+        merged = [row(RUNNING, pr="`web!1`"), row(RUNNING, pr="`web!2`")]
+        self.assertEqual([r.depth for r in assemble_rows([], merged)], [0, 0])
+
+
 class LinkedMrIds(unittest.TestCase):
     def test_the_pr_cell_opens_the_merge_request(self):
         self.assertEqual(
@@ -463,7 +505,8 @@ class JsonReport(unittest.TestCase):
     def test_an_open_mr_reads_as_plain_text_with_its_link_apart(self):
         entry = {**mr(model.MERGEABLE, approved=True, title="feat: équipe", task="PROJ-1 SSO"),
                  "task_url": "https://jira.example.com/browse/PROJ-1",
-                 "web_url": f"https://{HOST}/acme/web/-/merge_requests/7"}
+                 "web_url": f"https://{HOST}/acme/web/-/merge_requests/7",
+                 "source_branch": "PROJ-1-sso", "target_branch": "main"}
         self.assertEqual(self.rows(open_row("web!7", entry)), [{
             "mark": ACT,
             "title": "feat: équipe",
@@ -475,14 +518,23 @@ class JsonReport(unittest.TestCase):
             "task": "PROJ-1 SSO",
             "task_url": "https://jira.example.com/browse/PROJ-1",
             "merged": False,
+            "source_branch": "PROJ-1-sso",
+            "target_branch": "main",
         }])
+
+    def test_a_stacked_mr_targets_the_source_branch_of_the_mr_it_builds_on(self):
+        base = open_row("web!7", {**mr(), "source_branch": "PROJ-1-sso", "target_branch": "main"})
+        stacked = open_row("web!8", {**mr(), "source_branch": "PROJ-1-sso-ui", "target_branch": "PROJ-1-sso"})
+        rows = self.rows(base, stacked)
+        self.assertEqual(rows[1]["target_branch"], rows[0]["source_branch"])
 
     def test_a_merged_mr_awaiting_its_trigger_links_to_where_it_is_triggered(self):
         trigger = DeployState(model.AWAITING_TRIGGER, url=f"https://{HOST}/acme/web/-/pipelines/9")
         [merged] = self.rows(deploy_row("web!7", mr(task=""), trigger))
         self.assertEqual(
-            (merged["merged"], merged["glyph"], merged["status"], merged["status_url"], merged["task"]),
-            (True, "🚀", "awaiting prod trigger", f"https://{HOST}/acme/web/-/pipelines/9", None),
+            (merged["merged"], merged["glyph"], merged["status"], merged["status_url"], merged["task"],
+             merged["source_branch"], merged["target_branch"]),
+            (True, "🚀", "awaiting prod trigger", f"https://{HOST}/acme/web/-/pipelines/9", None, None, None),
         )
 
     def test_an_unreachable_instance_has_no_pr_and_links_to_the_instance(self):

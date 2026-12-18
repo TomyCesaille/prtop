@@ -91,8 +91,9 @@ table.
 For a program that would rather not parse the table, `prtop --json` prints the
 same rows as one line of JSON and exits: each row's `mark`, `title`, `pr` and
 its `url`, the Status cell's `glyph` and `status` label, the `status_url` of a
-production trigger, the `task` and its `task_url`, and whether it is `merged` and
-on its way to production. `-n` and `-d` repeat it, one line per fetch.
+production trigger, the `task` and its `task_url`, whether it is `merged` and on
+its way to production, and the `source_branch` and `target_branch` of an open
+merge request. `-n` and `-d` repeat it, one line per fetch.
 
 Several prtops running at once share their fetches: one about to fetch less than
 10 seconds after another fetched, with the same settings, shows that fetch
@@ -101,6 +102,10 @@ instead of calling GitLab or GitHub again.
 ## How to read prtop
 
 ![prtop's live view, annotated. 1, the mark says whose move it is: ! on you (mergeable, rebase, conflicts, own threads, failed pipeline, prod trigger), ? to look at (changes requested, open threads, unknown status), ~ someone else (awaiting review, draft, blocked), . running (CI, merge check, auto-merge, merge train, deploying). 2, links open the merge request, its task and the prod trigger. 3, highlighted rows changed at the last fetch. 4, open merge requests, sorted by mark. 5, merged ones, until production runs them.](docs/public/how-to-read-prtop.png)
+
+A stacked merge request, one that merges into another's branch in the same
+repository, sits right under that merge request with a `└` before its title, when
+both share a mark. Under different marks, each stays in its own block.
 
 ## Configuration
 
